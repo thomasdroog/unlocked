@@ -125,15 +125,15 @@ function pagePitch() {
       ${x.items.length > 1 ? x.items.map(it => `<tr class="sub"><td>${esc(it.name)}</td>${it.values.map(v => `<td>${k(v)}</td>`).join('')}</tr>`).join('') : ''}`).join('')}
     <tr class="total"><td>Totaal kosten</td>${c.kosten.map(v => `<td>${k(v)}</td>`).join('')}</tr>
     <tr class="cat"><td>${c.costs.length + 1}. Vennootschapsbelasting</td>${c.tax.map(v => `<td>${k(v)}</td>`).join('')}</tr></table>
-    <p class="note">Bedragen exclusief btw. Betaalprovider, fraude, itsme-verificatie en AI-chatbot schalen mee met het aantal boekingen. Onvoorzien dekt prijsstijgingen, juridisch advies bij een geschil, een gebaar naar een klant, kapot materiaal en kleine boetes. Vennootschapsbelasting: ${c.P.taxLow}% op de eerste ${k(c.P.taxThreshold)} winst, ${c.P.taxHigh}% daarboven.</p>
-    <p class="note">Laag gehouden omdat we de website zelf bouwen, de oprichters het eerste jaar onbetaald werken, een AI-chatbot de meeste vragen opvangt en marketing vooral via verenigingen en mond-tot-mond loopt.</p>
+    <p class="note">Bedragen exclusief btw. Betaalprovider, fraude, itsme-verificatie, AI-chatbot en het schadepot schalen mee met het aantal boekingen. Onvoorzien dekt prijsstijgingen, juridisch advies bij een geschil, een gebaar naar een klant, kapot materiaal en kleine boetes. Vennootschapsbelasting: ${c.P.taxLow}% op de eerste ${k(c.P.taxThreshold)} winst, ${c.P.taxHigh}% daarboven.</p>
+    <p class="note">Laag gehouden omdat we de website zelf bouwen, de oprichters de eerste twee jaar onbezoldigd werken, een AI-chatbot de meeste vragen opvangt en marketing vooral via verenigingen en mond-tot-mond loopt.</p>
   </div>
 
   <div class="panel"><h2>Personeel</h2>
     <table class="list"><tr><th>Jaar</th><th>Wie</th><th>Kost</th></tr>
-      <tr><td>2027</td><td>2 oprichters in bijberoep, onbetaald. Thomas bouwt de website.</td><td>${k(staff(0))}</td></tr>
-      <tr><td>2028</td><td>2 oprichters aan € 1.250 bruto per maand, plus een jobstudent (300 uur) voor support en hosts werven</td><td>${k(staff(1))}</td></tr>
-      <tr><td>2029</td><td>2 oprichters aan € 2.500 bruto per maand, jobstudent, en 1 bediende (€ 3.000 bruto per maand) voor support en verenigingen</td><td>${k(staff(2))}</td></tr>
+      <tr><td>2027</td><td>2 oprichters, onbezoldigd. Thomas bouwt de website. Enkel de sociale bijdragen van de oprichters (starterstarief).</td><td>${k(staff(0))}</td></tr>
+      <tr><td>2028</td><td>2 oprichters, nog onbezoldigd. Enkel hun sociale bijdragen als zelfstandige in hoofdberoep.</td><td>${k(staff(1))}</td></tr>
+      <tr><td>2029</td><td>2 oprichters aan € 2.500 per maand en 1 bediende (€ 3.000 bruto per maand) voor support en verenigingen</td><td>${k(staff(2))}</td></tr>
     </table>
     <p class="note">Lonen plus sociale bijdragen (sociaal statuut van de oprichters, RSZ werkgever voor de bediende, min de vermindering voor de eerste aanwerving). Details staan in de kostentabel hierboven.</p>
   </div>

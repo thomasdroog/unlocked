@@ -24,7 +24,7 @@ function migrate() {
   // beslissing 29 nov 2026: standaard 10% huurder + 10% verhuurder (eenmalig omzetten, daarna vrij instelbaar)
   if (db.settings && !db.settings.feeRev2) { db.settings.guestFeePct = 10; db.settings.hostFeePct = 10; db.settings.feeRev2 = true; }
   if (db.settings && !db.settings.adviceRev2) { delete db.settings.advice; db.settings.adviceRev2 = true; } // nieuwe richtprijzentabel van de groep
-  if (db.settings && !db.settings.planRev4) { delete db.settings.plan; db.settings.planRev2 = db.settings.planRev3 = db.settings.planRev4 = true; } // plancijfers herrekend voor 10% + 10%
+  if (db.settings && !db.settings.planRev5) { delete db.settings.plan; db.settings.planRev2 = db.settings.planRev3 = db.settings.planRev4 = db.settings.planRev5 = true; } // plancijfers herrekend voor 10% + 10%
   const seed = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
   db.settings = { ...DEFAULT_SETTINGS, ...db.settings, feeModel: 'split' };
   for (const k of ['maxDeposit', 'depositReleaseHours']) delete db.settings[k]; // borg vervallen (29/11/2026)
@@ -79,25 +79,23 @@ const DEFAULT_PLAN = {
       { name: 'Boekhouder', values: [2000, 3000, 4500] },
       { name: 'Neerlegging jaarrekening NBB', values: [100, 100, 100] },
       { name: 'Jurist en fiscalist', values: [250, 1000, 2000] },
-      { name: 'Sociaal secretariaat en preventiedienst', values: [0, 300, 900] },
+      { name: 'Sociaal secretariaat en preventiedienst', values: [0, 0, 900] },
       { name: 'Bankkosten', values: [0, 300, 500] },
     ] },
     { key: 'personeel', name: 'Personeel (lonen)', items: [
-      { name: 'Bezoldiging oprichters', values: [0, 30000, 60000] },
+      { name: 'Bezoldiging oprichters (onbezoldigd 2027–2028, vanaf 2029 € 2.500 per maand)', values: [0, 0, 60000] },
       { name: 'Bediende', values: [0, 0, 41760] },
-      { name: 'Jobstudent', values: [0, 4200, 4200] },
     ] },
     { key: 'sociaal', name: 'Sociale bijdragen', items: [
-      { name: 'Oprichters (sociaal statuut zelfstandige)', values: [0, 6370, 12730] },
+      { name: 'Oprichters (minimumbijdrage hoofdberoep, 2027 starterstarief)', values: [3810, 7370, 12730] },
       { name: 'RSZ werkgever bediende', values: [0, 0, 10440] },
       { name: 'Vermindering eerste aanwerving', values: [0, 0, -8000] },
-      { name: 'Solidariteitsbijdrage jobstudent', values: [0, 230, 230] },
     ] },
     { key: 'verzekering', name: 'Verzekeringen', items: [
       { name: 'Collectieve polis hosts en gasten', values: [2000, 8000, 20000] },
       { name: 'BA uitbating', values: [500, 500, 1000] },
       { name: 'Cyberverzekering', values: [500, 500, 500] },
-      { name: 'Arbeidsongevallen', values: [0, 300, 600] },
+      { name: 'Arbeidsongevallen', values: [0, 0, 600] },
     ] },
     { key: 'it', name: 'IT en platform', items: [
       { name: 'Domeinnamen', values: [15, 50, 100] },
@@ -112,6 +110,9 @@ const DEFAULT_PLAN = {
     ] },
     { key: 'fraude', name: 'Fraude en terugboekingen', items: [
       { name: 'Fraude en terugboekingen (per boeking)', values: [490, 2520, 8100], variable: true },
+    ] },
+    { key: 'schadepot', name: 'Schadepot (1% van de huur)', items: [
+      { name: 'Schadepot: vergoeding schade tot € 250 per boeking (1% van het boekingsvolume)', values: [1625, 8400, 27000], variable: true },
     ] },
     { key: 'marketing', name: 'Marketing', items: [
       { name: 'Online advertenties', values: [1000, 12000, 35000] },

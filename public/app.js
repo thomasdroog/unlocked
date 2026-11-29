@@ -191,7 +191,7 @@ async function pageListing(id) {
         ${l.rules ? `<p style="white-space:pre-line">${esc(l.rules)}</p>` : ''}</div>
       <div class="section"><h3>Basisregels van unlocked</h3><p class="note" style="margin-top:0">Deze regels gelden bij elke boeking.</p>${baseRulesHtml()}</div>
       <div class="section"><h3>Annulering & bescherming</h3>
-        <p class="note">Gratis annuleren tot 48 uur voor de start. Geen borg nodig: schade wordt gedekt door unlocked, uit een schadepotje dat we betalen met de commissie en via een collectieve verzekering.</p></div>
+        <p class="note">Gratis annuleren tot 48 uur voor de start. Geen borg nodig: unlocked vergoedt schade uit het schadepot (1% van de huur, uit de commissie) tot ${eur(s.damageCoverMax || 250).replace(',00', '')} per boeking, daarboven via een collectieve verzekering.</p></div>
       <div class="section"><h3>Beoordelingen</h3>${l.reviews.length ? l.reviews.map(r => `<div class="review"><div class="row"><b>${esc(r.author)}</b><span class="stars">${'★'.repeat(r.stars)}${'☆'.repeat(5 - r.stars)}</span></div><div class="meta">${fmtDate(r.date)}</div><p style="margin:.4em 0 0">${esc(r.text)}</p></div>`).join('') : '<p class="meta">Nog geen beoordelingen.</p>'}</div>
     </div>
     <aside class="bookbox">
@@ -429,7 +429,7 @@ async function pageBookings() {
   $app.querySelectorAll('[data-review]').forEach(b => b.onclick = () => showReview(b.dataset.review));
   $app.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => {
     const m = document.getElementById('modal');
-    m.innerHTML = `<div class="modal-box"><h2>Schade melden</h2><p class="note">Werd de ruimte beschadigd of niet proper achtergelaten? Meld het binnen ${state.meta.settings.damageReportHours || 48} uur na de boeking, met foto's. unlocked bekijkt de melding en vergoedt je: kleine schade uit het schadepotje dat we betalen met de commissie, grotere schade via de collectieve verzekering. De huurder betaalt geen borg.</p>
+    m.innerHTML = `<div class="modal-box"><h2>Schade melden</h2><p class="note">Werd de ruimte beschadigd of niet proper achtergelaten? Meld het binnen ${state.meta.settings.damageReportHours || 48} uur na de boeking, met foto's. unlocked bekijkt de melding en vergoedt je uit het schadepot (1% van de huur, uit de commissie) tot ${eur(state.meta.settings.damageCoverMax || 250).replace(',00', '')} per boeking. Daarboven betaalt de collectieve verzekering. De huurder betaalt geen borg.</p>
       <form id="clf"><label class="field"><span>Foto's (optioneel)</span><input type="file" accept="image/png,image/jpeg,image/webp" multiple id="clPhotos"></label><div id="clPrev" class="meta"></div>
       <label class="field"><span>Geschatte kost (€)</span><input type="number" name="amount" step="1" min="1" required></label>
       <label class="field"><span>Wat is er gebeurd?</span><textarea name="reason" required placeholder="bv. glas gebroken, afval blijven liggen"></textarea></label>
@@ -509,6 +509,7 @@ async function pageAdmin() {
         <label class="field"><span>Servicekost huurder (%)</span><input type="number" step="0.1" min="0" name="guestFeePct" value="${s.guestFeePct}"></label>
         <label class="field"><span>Commissie verhuurder (%)</span><input type="number" step="0.1" min="0" name="hostFeePct" value="${s.hostFeePct}"></label>
         <label class="field"><span>Minimum servicekost huurder (€)</span><input type="number" step="0.5" min="0" name="guestFeeMin" value="${s.guestFeeMin}"></label>
+        <label class="field"><span>Schadepot vergoedt max. (€ per boeking)</span><input type="number" step="10" min="0" name="damageCoverMax" value="${s.damageCoverMax || 250}"></label>
         <label class="field"><span>Schade melden tot (uur na de boeking)</span><input type="number" step="1" min="1" name="damageReportHours" value="${s.damageReportHours || 48}"></label>
         <label class="field"><span>Dagprijs: max. aangerekende uren</span><input type="number" step="1" min="0" name="maxBilledHours" value="${s.maxBilledHours}"></label>
         <label class="field"><span>Verenigingsabonnement (€ per jaar)</span><input type="number" step="1" min="0" name="clubPrice" value="${s.clubPrice}"></label>
@@ -600,7 +601,7 @@ function pageHow() {
   <table class="list" style="margin:10px 0"><tr><th>Voorbeeld</th><th>Huur</th><th>Huurder betaalt</th><th>Verhuurder krijgt</th></tr>
   ${PRICE_EXAMPLES.map(([t, k, m2, h]) => { const p = adviceFor(k, m2); const x = calcFees(s, h * p); return `<tr><td>${typeOf(t).icon} ${esc(typeOf(t).label)}, ${m2} m²</td><td>${h} uur × ${eur(p)}</td><td>${eur(x.guestTotal)}</td><td>${eur(x.hostPayout)}</td></tr>`; }).join('')}</table>
   <p class="note">Een hele dag kost nooit meer dan ${s.maxBilledHours} uur huur. Verenigingen met een <a href="#/vereniging">abonnement van ${eur(s.clubPrice).replace(',00', '')} per jaar</a> betalen geen servicekosten.</p>
-  <p class="note">Geen borg: huurders betalen enkel huur en servicekost. Is er schade of werd de ruimte niet proper achtergelaten, dan meldt de verhuurder dat binnen ${s.damageReportHours || 48} uur. unlocked vergoedt uit het schadepotje (betaald met de commissie) of via de collectieve verzekering.</p></div>`;
+  <p class="note">Geen borg: huurders betalen enkel huur en servicekost. Is er schade of werd de ruimte niet proper achtergelaten, dan meldt de verhuurder dat binnen ${s.damageReportHours || 48} uur. unlocked vergoedt uit het schadepot (1% van de huur, uit de commissie) tot ${eur(s.damageCoverMax || 250).replace(',00', '')} per boeking, daarboven via de collectieve verzekering.</p></div>`;
 }
 
 // ---------- pagina: verenigingsabonnement ----------

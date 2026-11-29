@@ -177,7 +177,7 @@ function cleanAdvice(b, old) {
   return out;
 }
 const DEFAULT_SETTINGS = { feeModel: 'split', guestFeePct: 10, guestFeeMin: 2, hostFeePct: 10, hostOnlyFeePct: 15, vatOnFeesPct: 0,
-  damageReportHours: 48, plan: DEFAULT_PLAN, advice: DEFAULT_ADVICE, maxBilledHours: 6, clubPrice: 49, currency: 'EUR' };
+  damageReportHours: 48, damageCoverMax: 250, plan: DEFAULT_PLAN, advice: DEFAULT_ADVICE, maxBilledHours: 6, clubPrice: 49, currency: 'EUR' };
 function hasClub(user) { return !!(user && user.clubUntil && user.clubUntil >= new Date().toISOString().slice(0, 10)); }
 function quote(listing, hours, guests, user, rate) {
   const s = db.settings;
@@ -459,7 +459,7 @@ async function api(req, res, url) {
   if (p === '/api/admin/settings' && m === 'PUT') {
     const b = await body(req);
     const s = db.settings;
-    for (const k of ['guestFeePct', 'guestFeeMin', 'hostFeePct', 'vatOnFeesPct', 'damageReportHours', 'maxBilledHours', 'clubPrice']) if (b[k] !== undefined) s[k] = Math.max(0, Number(b[k]) || 0);
+    for (const k of ['guestFeePct', 'guestFeeMin', 'hostFeePct', 'vatOnFeesPct', 'damageReportHours', 'damageCoverMax', 'maxBilledHours', 'clubPrice']) if (b[k] !== undefined) s[k] = Math.max(0, Number(b[k]) || 0);
     if (b.plan) s.plan = cleanPlan(b.plan, s.plan);
     if (b.advice) s.advice = cleanAdvice(b.advice, s.advice);
     if (b.resetPlan) s.plan = JSON.parse(JSON.stringify(DEFAULT_PLAN));

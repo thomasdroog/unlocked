@@ -1,7 +1,7 @@
 // unlocked: pagina "Verdienmodel & businessplan" voor de pitch.
 // Cijfers komen uit het businessplan unlocked 2027–2029 (zuinige versie).
 const PLAN_DOC = 'https://claude.ai/artifact/8n9nekqKoow6hKbJK2H1XF';
-const SCHEMA_SVG = false; // schema-afbeelding toont nog de borg; terug op true zetten met een nieuwe verdienmodel.svg
+const SCHEMA_SVG = true; // schema-afbeelding public/verdienmodel.svg (zonder borg)
 const r10 = n => Math.round(n / 10) * 10;
 // rekent het hele plan uit met de instellingen uit Beheer (commissie, groei, kosten)
 function computePlan(s, factor = 1) {

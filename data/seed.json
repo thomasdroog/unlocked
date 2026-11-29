@@ -14,7 +14,8 @@
     "maxBilledHours": 6,
     "clubPrice": 49,
     "currency": "EUR",
-    "damageReportHours": 48
+    "damageReportHours": 48,
+    "damageCoverMax": 250
   },
   "types": [
     {

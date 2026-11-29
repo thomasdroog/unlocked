@@ -83,7 +83,7 @@ De prijslogica volgt het businessplan en is erop gericht dat huren betaalbaar bl
 | Model | Gesplitst (vast gekozen): huurder + verhuurder betalen |
 | Servicekost huurder | 10% van de huur, minimum € 2 (beslissing 29 nov 2026) |
 | Commissie verhuurder | 10% |
-| Borg | geen. Schade of een vuile ruimte meldt de verhuurder binnen 48 uur met foto's; unlocked vergoedt uit het schadepotje (betaald met de commissie) of via de collectieve verzekering. |
+| Borg | geen. Schade of een vuile ruimte meldt de verhuurder binnen 48 uur met foto's; unlocked vergoedt uit het schadepot (1% van de huur, uit de commissie) tot € 250 per boeking, daarboven via de collectieve verzekering. |
 | Dagprijs | een boeking rekent nooit meer dan 6 uur huur aan |
 | Verenigingsabonnement | € 49 per jaar, dan geen servicekost (demo, zonder betaling) |
 | Btw op servicekost | 0% (zet op 21% als je btw apart wil tonen) |

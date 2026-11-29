@@ -29,6 +29,12 @@ function migrate() {
   db.settings = { ...DEFAULT_SETTINGS, ...db.settings, feeModel: 'split' };
   for (const k of ['maxDeposit', 'depositReleaseHours']) delete db.settings[k]; // borg vervallen (29/11/2026)
   for (const l of db.listings) delete l.deposit;
+  if (!db.settings.photosRev1) { // voorbeeldruimtes met foto's (29/11/2026) vooraan zetten
+    const ids = ['l_zaal', 'l_tuin', 'l_kantine', 'l_bureau', 'l_klas', 'l_loods'];
+    for (const sid of ids) { const sl = seed.listings.find(x => x.id === sid); if (!sl) continue; const i = db.listings.findIndex(x => x.id === sid); if (i >= 0) db.listings.splice(i, 1); db.listings.unshift(JSON.parse(JSON.stringify(sl))); }
+    db.listings = [...ids.map(id => db.listings.find(x => x.id === id)).filter(Boolean), ...db.listings.filter(x => !ids.includes(x.id))];
+    db.settings.photosRev1 = true;
+  }
   for (const b of db.bookings) { if (b.price) delete b.price.deposit; delete b.depositStatus; if (b.depositClaim && !b.damageReport) b.damageReport = { ...b.depositClaim, status: 'in behandeling' }; delete b.depositClaim; }
   for (const k of ['protectionFee', 'protectionFeeLow', 'protectionThreshold']) delete db.settings[k]; // keuze: gesplitst, 10% verhuurder + 6% huurder
   for (const t of db.types) delete t.priceRange; // vervangen door de richtprijzentabel
@@ -311,6 +317,7 @@ async function api(req, res, url) {
     const sort = q.get('sort');
     if (sort === 'prijs') list.sort((a, b) => a.pricePerHour - b.pricePerHour);
     if (sort === 'capaciteit') list.sort((a, b) => b.capacity - a.capacity);
+    if (sort === 'oppervlakte') list.sort((a, b) => (b.sizeM2 || 0) - (a.sizeM2 || 0));
     if (sort === 'score') list.sort((a, b) => (ratingOf(b.id).avg || 0) - (ratingOf(a.id).avg || 0));
     return send(res, 200, list.map(publicListing));
   }

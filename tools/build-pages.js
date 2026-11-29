@@ -8,10 +8,7 @@ const OUT = path.join(ROOT, '_site');
 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
-for (const f of fs.readdirSync(path.join(ROOT, 'public'))) {
-  const src = path.join(ROOT, 'public', f);
-  if (fs.statSync(src).isFile()) fs.copyFileSync(src, path.join(OUT, f));
-}
+fs.cpSync(path.join(ROOT, 'public'), OUT, { recursive: true, filter: src => !src.includes(`${path.sep}uploads`) });
 
 let srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
 const cut = (from, to) => { const a = srv.indexOf(from), b = srv.indexOf(to, a); if (a < 0 || b < 0) throw new Error('Niet gevonden in server.js: ' + from); srv = srv.slice(0, a) + srv.slice(b); };

@@ -139,7 +139,7 @@ async function pageHome() {
   </div>
   <div class="toolbar"><div id="count" class="meta"></div>
     <div>Max prijs/u <select id="maxPrice"><option value="">geen</option>${[10, 15, 20, 25, 35, 50].map(p => `<option ${String(p) === filters.maxPrice ? 'selected' : ''}>${p}</option>`).join('')}</select>
-    Sorteer <select id="sort"><option value="">Nieuwste</option><option value="prijs" ${filters.sort === 'prijs' ? 'selected' : ''}>Laagste prijs</option><option value="score" ${filters.sort === 'score' ? 'selected' : ''}>Beste score</option><option value="capaciteit" ${filters.sort === 'capaciteit' ? 'selected' : ''}>Meeste plaats</option></select></div></div>
+    Sorteer <select id="sort"><option value="">Nieuwste</option><option value="prijs" ${filters.sort === 'prijs' ? 'selected' : ''}>Laagste prijs</option><option value="score" ${filters.sort === 'score' ? 'selected' : ''}>Beste score</option><option value="oppervlakte" ${filters.sort === 'oppervlakte' ? 'selected' : ''}>Grootste oppervlakte</option></select></div></div>
   <div class="grid" id="results"></div>`;
   $app.querySelector('#searchForm').onsubmit = e => { e.preventDefault(); Object.assign(filters, Object.fromEntries(new FormData(e.target))); loadResults(); };
   $app.querySelectorAll('#occasions .chip').forEach(c => c.onclick = () => { filters.occasion = c.dataset.o; $app.querySelectorAll('#occasions .chip').forEach(x => x.classList.toggle('active', x === c)); loadResults(); });
@@ -160,7 +160,7 @@ function cardHtml(l) {
     <div class="card-body">
       <div class="row"><div class="meta">${esc(l.city)}${l.area ? ' · ' + esc(l.area) : ''}</div>${l.rating.avg ? `<span class="stars">★ ${l.rating.avg.toFixed(1)}</span>` : '<span class="meta">Nieuw</span>'}</div>
       <p class="card-title">${esc(l.title)}</p>
-      <div class="row"><span class="meta">tot ${l.capacity} pers.</span><span class="price"><b>${eur(l.pricePerHour)}</b> / uur</span></div>
+      <div class="row"><span class="meta">${l.sizeM2 ? `${l.sizeM2} m²` : `tot ${l.capacity} pers.`}</span><span class="price"><b>${eur(l.pricePerHour)}</b> / uur</span></div>
     </div></a>`;
 }
 

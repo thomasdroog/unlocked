@@ -2,6 +2,14 @@
 
 Lokaal prototype van een platform waar mensen hun living, tuin, werkplaats, kelder of zolder per uur verhuren aan verenigingen, vriendengroepen en organisatoren.
 
+## Online demo
+
+De site staat online op **https://thomasdroog.github.io/unlocked/**. Elke push naar `main` publiceert automatisch een nieuwe versie (GitHub Actions, `.github/workflows/pages.yml`).
+
+Online draait de server in de browser (`tools/build-pages.js` maakt daarvan `_site/local-api.js`). Ruimtes, boekingen en instellingen worden dus in de browser van elke bezoeker bewaard: wat jij aanmaakt, ziet een ander niet. Voor de pitchdemo is dat net handig, want je wisselt van account in dezelfde browser. Wil je alles terugzetten, klik dan in Beheer op "Demo-data herstellen".
+
+Lokaal testen van de online versie: `node tools/build-pages.js` en open `_site/` met een eenvoudige webserver.
+
 ## Starten
 
 **Op de Mac van Thomas:** klik op het unlocked-icoon in het Dock. De app start de server met de nieuwste versie en opent de site. Data staat in `~/Library/Application Support/unlocked`.

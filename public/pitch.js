@@ -36,7 +36,7 @@ function computePlan(s, factor = 1) {
     return { ...c, items, values: yrs.map(i => items.reduce((a, it) => a + it.values[i], 0)) }; });
   const kosten = yrs.map(i => costs.reduce((a, c) => a + c.values[i], 0));
   const voor = yrs.map(i => omzet[i] - kosten[i]);
-  const r5 = x => Math.round(x / 5) * 5; // zoals in het businessplan
+  const r5 = x => Math.ceil(x / 5) * 5; // zoals in het businessplan
   let carry = 0; const tax = yrs.map(i => { const t = voor[i] + carry; if (t <= 0) { carry = t; return 0; } carry = 0; return r5(P.taxLow / 100 * Math.min(t, P.taxThreshold) + P.taxHigh / 100 * Math.max(0, t - P.taxThreshold)); });
   const na = yrs.map(i => voor[i] - tax[i]);
   const cum = na.map((_, i) => na.slice(0, i + 1).reduce((a, b) => a + b, 0));
@@ -148,14 +148,14 @@ function pagePitch() {
     <tr class="total"><td>Totaal kosten</td>${c.kosten.map(v => `<td>${k(v)}</td>`).join('')}</tr>
     <tr class="cat"><td>${c.costs.length + 1}. Vennootschapsbelasting</td>${c.tax.map(v => `<td>${k(v)}</td>`).join('')}</tr></table>
     <p class="note">Bedragen exclusief btw. Betaalprovider, fraude, itsme-verificatie, AI-chatbot en het schadepot schalen mee met het aantal boekingen. Onvoorzien dekt prijsstijgingen, juridisch advies bij een geschil, een gebaar naar een klant, kapot materiaal en kleine boetes. Vennootschapsbelasting: ${c.P.taxLow}% op de eerste ${k(c.P.taxThreshold)} winst, ${c.P.taxHigh}% daarboven.</p>
-    <p class="note">Laag gehouden omdat we de website zelf bouwen, de oprichters de eerste twee jaar onbezoldigd werken, een AI-chatbot de meeste vragen opvangt en marketing vooral via verenigingen en mond-tot-mond loopt.</p>
+    <p class="note">Laag gehouden omdat we de website zelf bouwen, de oprichters het eerste jaar onbezoldigd werken in bijberoep, een AI-chatbot de meeste vragen opvangt en marketing vooral via verenigingen en mond-tot-mond loopt.</p>
   </div>
 
   <div class="panel"><h2>Personeel</h2>
     <table class="list"><tr><th>Jaar</th><th>Wie</th><th>Kost</th></tr>
       ${c.P.years.map((y, i) => `<tr><td>${y}</td><td>${(c.staff || []).filter(r => r.count[i]).map(r => `${r.count[i]} × ${esc(r.name.toLowerCase())} (${STATUS_LABEL_STAFF[r.status].toLowerCase()}), ${r.net[i] ? `${eur(r.net[i]).replace(',00', '')} netto per maand (≈ ${eur(Math.round(r.y[i].gross)).replace(',00', '')} bruto)` : 'onbezoldigd'}`).join('<br>') || 'Niemand in dienst'}</td><td>${k(staff(i))}</td></tr>`).join('')}
     </table>
-    <p class="note">Kost = lonen plus sociale bijdragen (zelfstandige bestuurders) of RSZ werkgever (bedienden), min de vermindering voor de eerste aanwerving. Aantal personen en nettoloon zijn instelbaar in Beheer.</p>
+    <p class="note">Kost = lonen plus sociale bijdragen (zelfstandige bestuurders) of RSZ werkgever (bedienden), min de RSZ-vermindering voor de eerste en tweede aanwerving (−€ 8.000 en −€ 4.000). Aantal personen en nettoloon zijn instelbaar in Beheer.</p>
   </div>
 
   <div class="panel"><h2>Scenario's voor 2029</h2>

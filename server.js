@@ -26,7 +26,7 @@ function migrate() {
   if (db.settings && !db.settings.adviceRev2) { delete db.settings.advice; db.settings.adviceRev2 = true; } // nieuwe richtprijzentabel van de groep
   if (db.settings && !db.settings.adviceRev3) { if (db.settings.advice) { delete db.settings.advice.perBooking; delete db.settings.advice.functions; } db.settings.adviceRev3 = true; } // geen toeslagen meer, enkel richtprijstabel
   if (db.settings && !db.settings.feeRev3) { db.settings.vatOnFeesPct = 21; db.settings.feeRev3 = true; } // commissie is exclusief btw
-  if (db.settings && !db.settings.planRev7) { delete db.settings.plan; db.settings.planRev2 = db.settings.planRev3 = db.settings.planRev4 = db.settings.planRev5 = db.settings.planRev6 = db.settings.planRev7 = true; } // plan rev 83
+  if (db.settings && !db.settings.planRev8) { delete db.settings.plan; db.settings.planRev2 = db.settings.planRev3 = db.settings.planRev4 = db.settings.planRev5 = db.settings.planRev6 = db.settings.planRev7 = db.settings.planRev8 = true; } // plan rev 85 (lonen 2026)
   if (db.settings && !db.settings.planRev6) { delete db.settings.plan; db.settings.planRev2 = db.settings.planRev3 = db.settings.planRev4 = db.settings.planRev5 = db.settings.planRev6 = true; } // plancijfers herrekend voor 10% + 10%
   const seed = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
   db.settings = { ...DEFAULT_SETTINGS, ...db.settings, feeModel: 'split' };
@@ -143,8 +143,8 @@ const DEFAULT_PLAN = {
       { name: 'Medewerkers', status: 'bediende', count: [0, 0, 2], net: [0, 0, 2100] },
     ],
     factors: {
-      bediende: { netToGross: 1.3833, months: 13.92, employerPct: 25 }, // € 2.100 netto = € 2.905 bruto
-      bestuurder: { netToGross: 1.34, months: 12, socialPct: 25.9, minSocial: 0 }, // 20,5% + beheerskosten ≈ € 8.750 per persoon
+      bediende: { netToGross: 1.131, months: 13.92, employerPct: 23.35 }, // € 2.100 netto = € 2.375 bruto (werkbonus); RSZ ≈ 25% op 13 maanden
+      bestuurder: { netToGross: 1.3464, months: 12, socialPct: 20.57, minSocial: 0 }, // tarieven 2026: ≈ € 6.980 sociale bijdragen per persoon
     },
   },
 };

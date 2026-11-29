@@ -24,7 +24,7 @@ function migrate() {
   // beslissing 29 nov 2026: standaard 10% huurder + 10% verhuurder (eenmalig omzetten, daarna vrij instelbaar)
   if (db.settings && !db.settings.feeRev2) { db.settings.guestFeePct = 10; db.settings.hostFeePct = 10; db.settings.feeRev2 = true; }
   if (db.settings && !db.settings.adviceRev2) { delete db.settings.advice; db.settings.adviceRev2 = true; } // nieuwe richtprijzentabel van de groep
-  if (db.settings && !db.settings.planRev2) { delete db.settings.plan; db.settings.planRev2 = true; } // plancijfers herrekend voor 10% + 10%
+  if (db.settings && !db.settings.planRev3) { delete db.settings.plan; db.settings.planRev2 = db.settings.planRev3 = true; } // plancijfers herrekend voor 10% + 10%
   const seed = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
   db.settings = { ...DEFAULT_SETTINGS, ...db.settings, feeModel: 'split' };
   if (db.settings.maxDeposit > 100) db.settings.maxDeposit = 100; // borg max € 100 (businessplan)
@@ -76,15 +76,66 @@ function expireOffers() {
 // businessplan (instelbaar in Beheer; de pitchpagina rekent hiermee)
 const DEFAULT_PLAN = {
   years: [2027, 2028, 2029], spaces: [300, 1200, 3500], bookings: [2500, 12000, 36000], avgRent: [65, 70, 75],
+  // kosten per categorie met deelposten (businessplan 29 nov 2026); variable = schaalt mee met het aantal boekingen
   costs: [
-    { key: 'personeel', name: 'Personeel', values: [0, 41400, 122860] },
-    { key: 'marketing', name: 'Marketing', values: [2000, 25000, 70000] },
-    { key: 'variabel', name: 'Variabele kosten per boeking', values: [4600, 22000, 68010], variable: true },
-    { key: 'verzekering', name: 'Verzekeringen', values: [3000, 9000, 21500] },
-    { key: 'technologie', name: 'Technologie', values: [300, 2600, 6300] },
-    { key: 'admin', name: 'Oprichting, administratie en juridisch', values: [4200, 4400, 7100] },
-    { key: 'kantoor', name: 'Kantoor, verplaatsingen, events', values: [0, 2000, 5000] },
-    { key: 'onvoorzien', name: 'Onvoorzien', values: [500, 3000, 8000] },
+    { key: 'opstart', name: 'Opstartkosten', items: [
+      { name: 'Notaris', values: [1200, 0, 0] },
+      { name: 'Financieel plan en inschrijving KBO', values: [400, 0, 0] },
+      { name: 'Merkregistratie Benelux', values: [250, 0, 0] },
+    ] },
+    { key: 'boekhouding', name: 'Boekhouding en administratie', items: [
+      { name: 'Boekhouder', values: [2000, 3000, 4500] },
+      { name: 'Neerlegging jaarrekening NBB', values: [100, 100, 100] },
+      { name: 'Jurist en fiscalist', values: [250, 1000, 2000] },
+      { name: 'Sociaal secretariaat en preventiedienst', values: [0, 300, 900] },
+      { name: 'Bankkosten', values: [0, 300, 500] },
+    ] },
+    { key: 'personeel', name: 'Personeel (lonen)', items: [
+      { name: 'Bezoldiging oprichters', values: [0, 30000, 60000] },
+      { name: 'Bediende', values: [0, 0, 41760] },
+      { name: 'Jobstudent', values: [0, 4200, 4200] },
+    ] },
+    { key: 'sociaal', name: 'Sociale bijdragen', items: [
+      { name: 'Oprichters (sociaal statuut zelfstandige)', values: [0, 6370, 12730] },
+      { name: 'RSZ werkgever bediende', values: [0, 0, 10440] },
+      { name: 'Vermindering eerste aanwerving', values: [0, 0, -8000] },
+      { name: 'Solidariteitsbijdrage jobstudent', values: [0, 230, 230] },
+    ] },
+    { key: 'verzekering', name: 'Verzekeringen', items: [
+      { name: 'Collectieve polis hosts en gasten', values: [2000, 8000, 20000] },
+      { name: 'BA uitbating', values: [500, 500, 1000] },
+      { name: 'Cyberverzekering', values: [500, 500, 500] },
+      { name: 'Arbeidsongevallen', values: [0, 300, 600] },
+    ] },
+    { key: 'it', name: 'IT en platform', items: [
+      { name: 'Domeinnamen', values: [15, 50, 100] },
+      { name: 'Hosting en database', values: [120, 900, 2400] },
+      { name: 'Zakelijke e-mail', values: [24, 350, 500] },
+      { name: 'Mails en sms naar gebruikers', values: [0, 400, 1000] },
+      { name: 'Beveiliging en back-ups', values: [36, 340, 1100] },
+      { name: 'Software-abonnementen', values: [105, 560, 1200] },
+      { name: 'Betaalprovider (per boeking)', values: [3210, 16380, 52110], variable: true },
+      { name: 'Verificatie hosts (itsme)', values: [300, 700, 1800] },
+      { name: 'AI-chatbot', values: [600, 2400, 6000] },
+    ] },
+    { key: 'fraude', name: 'Fraude en terugboekingen', items: [
+      { name: 'Fraude en terugboekingen (per boeking)', values: [490, 2520, 8100], variable: true },
+    ] },
+    { key: 'marketing', name: 'Marketing', items: [
+      { name: 'Online advertenties', values: [1000, 12000, 35000] },
+      { name: 'Drukwerk', values: [400, 1500, 5000] },
+      { name: 'Lokale acties en events', values: [400, 5000, 12000] },
+      { name: 'Foto\'s en content', values: [200, 2500, 6000] },
+      { name: 'Doorverwijsbonus', values: [0, 4000, 12000] },
+    ] },
+    { key: 'kantoor', name: 'Kantoor, verplaatsingen en materiaal', items: [
+      { name: 'Verplaatsingen', values: [0, 1200, 2500] },
+      { name: 'Coworking of vergaderruimte', values: [0, 500, 1500] },
+      { name: 'Klein materiaal', values: [0, 300, 1000] },
+    ] },
+    { key: 'onvoorzien', name: 'Onvoorzien', items: [
+      { name: 'Onvoorzien (prijsstijgingen, juridisch advies bij een geschil, gebaar naar een klant, kapot materiaal, kleine boetes)', values: [500, 3000, 8000] },
+    ] },
   ],
   taxLow: 20, taxHigh: 25, taxThreshold: 100000,
 };
@@ -119,7 +170,7 @@ function cleanPlan(b, old) {
   const arr3 = (a, o) => [0, 1, 2].map(i => Math.max(0, Math.round(num(a?.[i], o[i]))));
   return {
     years: arr3(b.years, old.years), spaces: arr3(b.spaces, old.spaces), bookings: arr3(b.bookings, old.bookings), avgRent: arr3(b.avgRent, old.avgRent),
-    costs: old.costs.map(c => { const n = (b.costs || []).find(x => x.key === c.key); return { ...c, values: n ? arr3(n.values, c.values) : c.values }; }),
+    costs: old.costs.map(c => { const n = (b.costs || []).find(x => x.key === c.key); return { ...c, items: c.items.map((it, j) => ({ ...it, values: [0, 1, 2].map(i => Math.round(num(n?.items?.[j]?.values?.[i], it.values[i]))) })) }; }),
     taxLow: num(b.taxLow, old.taxLow), taxHigh: num(b.taxHigh, old.taxHigh), taxThreshold: num(b.taxThreshold, old.taxThreshold),
   };
 }

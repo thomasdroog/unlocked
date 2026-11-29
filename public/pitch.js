@@ -9,7 +9,9 @@ function computePlan(s, factor = 1) {
   const bookings = yrs.map(i => Math.round(P.bookings[i] * factor));
   const volume = yrs.map(i => bookings[i] * P.avgRent[i]);
   const omzet = yrs.map(i => Math.round(volume[i] * pct / 100));
-  const costs = P.costs.map(c => ({ ...c, values: c.values.map(v => Math.round(v * (c.variable ? factor : 1))) }));
+  // kosten per categorie = som van de deelposten; posten per boeking schalen mee met het aantal boekingen
+  const costs = P.costs.map(c => { const items = (c.items || [{ name: c.name, values: c.values, variable: c.variable }]).map(it => ({ ...it, values: it.values.map(v => Math.round(v * (it.variable ? factor : 1))) }));
+    return { ...c, items, values: yrs.map(i => items.reduce((a, it) => a + it.values[i], 0)) }; });
   const kosten = yrs.map(i => costs.reduce((a, c) => a + c.values[i], 0));
   const voor = yrs.map(i => omzet[i] - kosten[i]);
   let carry = 0; const tax = yrs.map(i => { const t = voor[i] + carry; if (t <= 0) { carry = t; return 0; } carry = 0; return r10(P.taxLow / 100 * Math.min(t, P.taxThreshold) + P.taxHigh / 100 * Math.max(0, t - P.taxThreshold)); });
@@ -39,6 +41,7 @@ function pagePitch() {
   const nl = n => n.toLocaleString('nl-BE');
   const yrs = c.P.years.map(y => `<th>${y}</th>`).join('');
   const mk = c.costs.find(x => x.key === 'marketing')?.values || [0, 0, 0];
+  const staff = i => ['personeel', 'sociaal'].reduce((a, key) => a + (c.costs.find(x => x.key === key)?.values[i] || 0), 0);
   const PLAN = {
     kern: [['Actieve ruimtes (eind jaar)', c.P.spaces.map(nl)], ['Boekingen', c.bookings.map(nl)], ['Gemiddelde huur per boeking', c.P.avgRent.map(v => '€ ' + nl(v))]],
     resultaat: [['Boekingsvolume (huur)', c.volume], [`Omzet: commissie (${c.pct}%)`, c.omzet, 'total'], ['Totale kosten', c.kosten], ['Resultaat voor belastingen', c.voor], ['Vennootschapsbelasting', c.tax], ['Resultaat na belastingen', c.na, 'total'], ['Cumulatief resultaat', c.cum]],
@@ -116,17 +119,22 @@ function pagePitch() {
   </div>
 
   <div class="panel"><h2>Kosten per categorie</h2>
-    <table class="list money"><tr><th></th>${yrs}</tr>${tbl(PLAN.kosten, k)}<tr class="total"><td>Totaal</td>${c.kosten.map(v => `<td>${k(v)}</td>`).join('')}</tr></table>
+    <table class="list money costtable"><tr><th></th>${yrs}</tr>
+    ${c.costs.map((x, n) => `<tr class="cat"><td>${n + 1}. ${esc(x.name)}</td>${x.values.map(v => `<td>${k(v)}</td>`).join('')}</tr>
+      ${x.items.length > 1 ? x.items.map(it => `<tr class="sub"><td>${esc(it.name)}</td>${it.values.map(v => `<td>${k(v)}</td>`).join('')}</tr>`).join('') : ''}`).join('')}
+    <tr class="total"><td>Totaal kosten</td>${c.kosten.map(v => `<td>${k(v)}</td>`).join('')}</tr>
+    <tr class="cat"><td>${c.costs.length + 1}. Vennootschapsbelasting</td>${c.tax.map(v => `<td>${k(v)}</td>`).join('')}</tr></table>
+    <p class="note">Bedragen exclusief btw. Betaalprovider en fraude schalen mee met het aantal boekingen. Onvoorzien dekt prijsstijgingen, juridisch advies bij een geschil, een gebaar naar een klant, kapot materiaal en kleine boetes. Vennootschapsbelasting: ${c.P.taxLow}% op de eerste ${k(c.P.taxThreshold)} winst, ${c.P.taxHigh}% daarboven.</p>
     <p class="note">Laag gehouden omdat we de website zelf bouwen, de oprichters het eerste jaar onbetaald werken, een AI-chatbot de meeste vragen opvangt en marketing vooral via verenigingen en mond-tot-mond loopt.</p>
   </div>
 
   <div class="panel"><h2>Personeel</h2>
     <table class="list"><tr><th>Jaar</th><th>Wie</th><th>Kost</th></tr>
-      <tr><td>2027</td><td>2 oprichters in bijberoep, onbetaald. Thomas bouwt de website.</td><td>${k(c.costs.find(x => x.key === 'personeel').values[0])}</td></tr>
-      <tr><td>2028</td><td>2 oprichters aan € 1.250 bruto per maand, plus een jobstudent (300 uur) voor support en hosts werven</td><td>${k(c.costs.find(x => x.key === 'personeel').values[1])}</td></tr>
-      <tr><td>2029</td><td>2 oprichters aan € 2.500 bruto per maand, jobstudent, en 1 bediende (€ 3.000 bruto per maand) voor support en verenigingen</td><td>${k(c.costs.find(x => x.key === 'personeel').values[2])}</td></tr>
+      <tr><td>2027</td><td>2 oprichters in bijberoep, onbetaald. Thomas bouwt de website.</td><td>${k(staff(0))}</td></tr>
+      <tr><td>2028</td><td>2 oprichters aan € 1.250 bruto per maand, plus een jobstudent (300 uur) voor support en hosts werven</td><td>${k(staff(1))}</td></tr>
+      <tr><td>2029</td><td>2 oprichters aan € 2.500 bruto per maand, jobstudent, en 1 bediende (€ 3.000 bruto per maand) voor support en verenigingen</td><td>${k(staff(2))}</td></tr>
     </table>
-    <p class="note">Inclusief sociale bijdragen van de oprichters en de werkgeverskosten van de bediende. Details staan in het businessplan.</p>
+    <p class="note">Lonen plus sociale bijdragen (sociaal statuut van de oprichters, RSZ werkgever voor de bediende, min de vermindering voor de eerste aanwerving). Details staan in de kostentabel hierboven.</p>
   </div>
 
   <div class="panel"><h2>Scenario's voor 2029</h2>

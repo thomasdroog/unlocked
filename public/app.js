@@ -513,8 +513,10 @@ async function pageAdmin() {
     <p class="note">Pas de cijfers aan en de pagina <a href="#/verdienmodel">Verdienmodel & businessplan</a> rekent alles opnieuw uit, met de commissie van hierboven.</p>
     <form id="pf"><table class="list money planedit"><tr><th></th>${s.plan.years.map(y => `<th>${y}</th>`).join('')}</tr>
       ${[['spaces', 'Actieve ruimtes'], ['bookings', 'Boekingen'], ['avgRent', 'Gemiddelde huur per boeking (€)']].map(([kk, lbl]) => `<tr><td>${lbl}</td>${s.plan[kk].map((v, i) => `<td><input type="number" min="0" data-p="${kk}" data-i="${i}" value="${v}"></td>`).join('')}</tr>`).join('')}
-      <tr><th colspan="4">Kosten (€ per jaar)</th></tr>
-      ${s.plan.costs.map(c => `<tr><td>${esc(c.name)}</td>${c.values.map((v, i) => `<td><input type="number" min="0" step="10" data-c="${c.key}" data-i="${i}" value="${v}"></td>`).join('')}</tr>`).join('')}
+      <tr><th colspan="4">Kosten (€ per jaar, exclusief btw)</th></tr>
+      ${s.plan.costs.map((c, n) => `<tr class="cat"><td>${n + 1}. ${esc(c.name)}</td>${[0, 1, 2].map(i => `<td data-total="${c.key}" data-i="${i}"></td>`).join('')}</tr>
+        ${c.items.map((it, j) => `<tr class="sub"><td>${esc(it.name)}</td>${it.values.map((v, i) => `<td><input type="number" step="10" data-c="${c.key}" data-j="${j}" data-i="${i}" value="${v}"></td>`).join('')}</tr>`).join('')}`).join('')}
+      <tr class="total"><td>Totaal kosten</td>${[0, 1, 2].map(i => `<td data-sum="${i}"></td>`).join('')}</tr>
     </table>
     <div id="planSim" class="busy" style="background:var(--brand-soft)"></div>
     <div class="row"><button class="btn">Plancijfers opslaan</button><button type="button" class="btn small secondary" id="resetPlan">Terug naar businessplan</button></div>
@@ -537,8 +539,11 @@ async function pageAdmin() {
     af.querySelectorAll('[data-k]').forEach(x => { a[x.dataset.k][x.dataset.a] = Number(x.value); }); return a; };
   const readPlan = () => { const p = JSON.parse(JSON.stringify(state.meta.settings.plan));
     pf.querySelectorAll('[data-p]').forEach(x => { p[x.dataset.p][x.dataset.i] = Number(x.value) || 0; });
-    pf.querySelectorAll('[data-c]').forEach(x => { p.costs.find(c => c.key === x.dataset.c).values[x.dataset.i] = Number(x.value) || 0; }); return p; };
+    pf.querySelectorAll('[data-c]').forEach(x => { p.costs.find(c => c.key === x.dataset.c).items[x.dataset.j].values[x.dataset.i] = Number(x.value) || 0; }); return p; };
   const planSim = () => { const d = Object.fromEntries(new FormData(f)); const c = computePlan({ ...state.meta.settings, guestFeePct: d.guestFeePct, hostFeePct: d.hostFeePct, plan: readPlan() });
+    const sumOf = (cc, i) => cc.items.reduce((a, it) => a + it.values[i], 0); const P2 = readPlan();
+    pf.querySelectorAll('[data-total]').forEach(td => { td.textContent = eur(sumOf(P2.costs.find(x => x.key === td.dataset.total), td.dataset.i)).replace(',00', ''); });
+    pf.querySelectorAll('[data-sum]').forEach(td => { td.textContent = eur(P2.costs.reduce((a, cc) => a + sumOf(cc, td.dataset.sum), 0)).replace(',00', ''); });
     pf.querySelector('#planSim').innerHTML = `Met ${c.pct}% commissie: ${c.P.years.map((y, i) => `<b>${y}</b> omzet ${eur(c.omzet[i])}, resultaat na belastingen <b>${eur(c.na[i])}</b>`).join(' · ')}`; };
   pf.oninput = planSim; f.addEventListener('input', planSim); planSim();
   const saveSettings = async (body, msg) => { try { state.meta.settings = await api('/admin/settings', { method: 'PUT', body }); state.meta = await api('/meta'); toast(msg); pageAdmin(); } catch (err) { toast(err.message, true); } };

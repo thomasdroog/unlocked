@@ -201,3 +201,7 @@ table.list tr.total td{font-weight:700;border-top:2px solid var(--line)}
 .advtable td,.advtable th{white-space:nowrap}
 .advedit input{width:70px;padding:4px 6px}
 .advedit td{white-space:nowrap}
+
+.costtable tr.cat td,.planedit tr.cat td{font-weight:700;background:var(--brand-soft)}
+.costtable tr.sub td,.planedit tr.sub td{font-size:.9em;color:var(--muted)}
+.costtable tr.sub td:first-child,.planedit tr.sub td:first-child{padding-left:26px}

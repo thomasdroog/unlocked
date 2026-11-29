@@ -43,14 +43,14 @@ Inloggen is een demo-login zonder wachtwoord (naam + e-mail). Er zijn vier demo-
 
 ## Prijsadvies en afbieden
 
-- **Richtprijzen** (tabel van de groep, instelbaar in Beheer): prijs per uur volgens oppervlakte (0–30, 30–60, 60–90, 90–120, 120–150, 150–300, 300+ m²) en soort ruimte (buiten, binnen onverwarmd, binnen verwarmd, binnen verwarmd + bemeubeld). Bv. een living van 45 m² (verwarmd + bemeubeld) ± € 15 per uur, een tuin van 75 m² ± € 10. Extra's per boeking: beamer, geluid, tafels en stoelen +€ 5, parking +€ 3. Per gebruik: feest +20%, fotoshoot +50%, vaste wekelijkse boeking −15%. De verhuurder kiest zelf of hij iets meer of minder vraagt; "Neem over" vult de richtprijs in.
+- **Richtprijzen** (tabel van de groep, instelbaar in Beheer): prijs per uur volgens oppervlakte (0–30, 30–60, 60–90, 90–120, 120–150, 150–300, 300+ m²) en soort ruimte (buiten, binnen onverwarmd, binnen verwarmd, binnen verwarmd + bemeubeld). Bv. een living van 45 m² (verwarmd + bemeubeld) ± € 15 per uur, een tuin van 75 m² ± € 10. Er zijn geen toeslagen voor voorzieningen of gebruik: voorzieningen staan enkel als info bij de ruimte. De verhuurder kiest zelf of hij iets meer of minder vraagt; "Neem over" vult de richtprijs in.
 - **Afbieden zoals bij Vinted**: de verhuurder kiest of bieden mag en het laagste bod (standaard 70% van de prijs). De huurder doet een bod, de verhuurder aanvaardt, weigert of doet een tegenbod. De huurder aanvaardt het tegenbod, weigert het of doet een nieuw bod, en zo verder tot er een akkoord is. Elk bod kan een berichtje bevatten; het hele prijsgesprek staat als chat bij de boeking. Een bod vervalt na 24 uur. De commissie wordt berekend op de afgesproken prijs.
 
 ## Beheer: alles zelf instellen
 
 In **Beheer** (#/beheer) stel je in:
 - de **commissie** aan beide kanten (servicekost huurder en commissie verhuurder), met een simulatie;
-- de **richtprijzen**: prijs per uur per type en oppervlakte, toeslagen voor voorzieningen en per gebruik ("Terug naar businessplan" zet ze terug);
+- de **richtprijzen**: prijs per uur per soort ruimte en oppervlakte ("Terug naar businessplan" zet ze terug);
 - het **businessplan**: aantal ruimtes, boekingen, gemiddelde huur en alle kosten per jaar. De pagina Verdienmodel rekent omzet, resultaat, belastingen en scenario's meteen opnieuw uit.
 
 Deze instellingen blijven bewaard als je "Demo-data herstellen" klikt.
@@ -78,7 +78,7 @@ De prijslogica volgt het businessplan en is erop gericht dat huren betaalbaar bl
 | Borg | geen. Schade of een vuile ruimte meldt de verhuurder binnen 48 uur met foto's; unlocked vergoedt uit het schadepot (1% van de huur, uit de commissie) tot € 250 per boeking, daarboven via de collectieve verzekering. |
 | Dagprijs | een boeking rekent nooit meer dan 6 uur huur aan |
 | Verenigingsabonnement | € 49 per jaar, dan geen servicekost (demo, zonder betaling) |
-| Btw op servicekost | 0% (zet op 21% als je btw apart wil tonen) |
+| Btw op commissie | 21%: commissie is exclusief btw, de huurder ziet 12,1% servicekost en bij de verhuurder gaat 12,1% af |
 
 Voorbeelden met de richtprijzen en 10% + 10% commissie:
 

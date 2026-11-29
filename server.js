@@ -24,6 +24,9 @@ function migrate() {
   // beslissing 29 nov 2026: standaard 10% huurder + 10% verhuurder (eenmalig omzetten, daarna vrij instelbaar)
   if (db.settings && !db.settings.feeRev2) { db.settings.guestFeePct = 10; db.settings.hostFeePct = 10; db.settings.feeRev2 = true; }
   if (db.settings && !db.settings.adviceRev2) { delete db.settings.advice; db.settings.adviceRev2 = true; } // nieuwe richtprijzentabel van de groep
+  if (db.settings && !db.settings.adviceRev3) { if (db.settings.advice) { delete db.settings.advice.perBooking; delete db.settings.advice.functions; } db.settings.adviceRev3 = true; } // geen toeslagen meer, enkel richtprijstabel
+  if (db.settings && !db.settings.feeRev3) { db.settings.vatOnFeesPct = 21; db.settings.feeRev3 = true; } // commissie is exclusief btw
+  if (db.settings && !db.settings.planRev7) { delete db.settings.plan; db.settings.planRev2 = db.settings.planRev3 = db.settings.planRev4 = db.settings.planRev5 = db.settings.planRev6 = db.settings.planRev7 = true; } // plan rev 83
   if (db.settings && !db.settings.planRev6) { delete db.settings.plan; db.settings.planRev2 = db.settings.planRev3 = db.settings.planRev4 = db.settings.planRev5 = db.settings.planRev6 = true; } // plancijfers herrekend voor 10% + 10%
   const seed = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
   db.settings = { ...DEFAULT_SETTINGS, ...db.settings, feeModel: 'split' };
@@ -85,19 +88,19 @@ const DEFAULT_PLAN = {
       { name: 'Boekhouder', values: [2000, 3000, 4500] },
       { name: 'Neerlegging jaarrekening NBB', values: [100, 100, 100] },
       { name: 'Jurist en fiscalist', values: [250, 1000, 2000] },
-      { name: 'Sociaal secretariaat en preventiedienst', values: [0, 0, 900] },
+      { name: 'Sociaal secretariaat en preventiedienst', values: [0, 0, 1400] },
       { name: 'Bankkosten', values: [0, 300, 500] },
     ] },
     // personeel en sociale bijdragen worden berekend uit 'staff' hieronder (instelbaar in Beheer)
     { key: 'personeel', name: 'Personeel (lonen)', items: [] },
     { key: 'sociaal', name: 'Sociale bijdragen en werkgeverslasten', items: [
-      { name: 'Vermindering eerste aanwerving', values: [0, 0, -8000] },
+      { name: 'Vermindering eerste en tweede aanwerving', values: [0, 0, -12000] },
     ] },
     { key: 'verzekering', name: 'Verzekeringen', items: [
       { name: 'Collectieve polis hosts en gasten', values: [2000, 8000, 20000] },
       { name: 'BA uitbating', values: [500, 500, 1000] },
       { name: 'Cyberverzekering', values: [500, 500, 500] },
-      { name: 'Arbeidsongevallen', values: [0, 0, 600] },
+      { name: 'Arbeidsongevallen', values: [0, 0, 800] },
     ] },
     { key: 'it', name: 'IT en platform', items: [
       { name: 'Domeinnamen', values: [15, 50, 100] },
@@ -140,8 +143,8 @@ const DEFAULT_PLAN = {
       { name: 'Medewerkers', status: 'bediende', count: [0, 0, 2], net: [0, 0, 2100] },
     ],
     factors: {
-      bediende: { netToGross: 1.5, months: 13.92, employerPct: 27 },
-      bestuurder: { netToGross: 1.75, months: 12, socialPct: 20.5, minSocial: 1905 },
+      bediende: { netToGross: 1.3833, months: 13.92, employerPct: 25 }, // € 2.100 netto = € 2.905 bruto
+      bestuurder: { netToGross: 1.34, months: 12, socialPct: 25.9, minSocial: 0 }, // 20,5% + beheerskosten ≈ € 8.750 per persoon
     },
   },
 };
@@ -161,8 +164,6 @@ const DEFAULT_ADVICE = {
     verwarmd: [8, 12, 16, 20, 25, 32, 45],
     bemeubeld: [10, 15, 20, 25, 30, 40, 55],
   },
-  perBooking: { tv: 5, muziek: 5, stoelen: 5, parking: 3 },
-  functions: { feest: 20, fotoshoot: 50, wekelijks: -15 },
 };
 // standaard soort ruimte als de verhuurder (nog) niets koos
 function guessKind(l) {
@@ -201,10 +202,9 @@ function cleanAdvice(b, old) {
     if (sz.every((x, i) => i === 0 || x > sz[i - 1])) out.sizes = sz; // grenzen moeten oplopen
   }
   for (const k of SPACE_KINDS.map(x => x.key)) if (Array.isArray(b.prices?.[k])) out.prices[k] = out.prices[k].map((v, i) => Math.max(0, num(b.prices[k][i], v)));
-  for (const k of ['perBooking', 'functions']) for (const key of Object.keys(out[k])) if (b[k]?.[key] !== undefined) out[k][key] = num(b[k][key], out[k][key]);
   return out;
 }
-const DEFAULT_SETTINGS = { feeModel: 'split', guestFeePct: 10, guestFeeMin: 2, hostFeePct: 10, hostOnlyFeePct: 15, vatOnFeesPct: 0,
+const DEFAULT_SETTINGS = { feeModel: 'split', guestFeePct: 10, guestFeeMin: 2, hostFeePct: 10, hostOnlyFeePct: 15, vatOnFeesPct: 21,
   damageReportHours: 48, damageCoverMax: 250, plan: DEFAULT_PLAN, advice: DEFAULT_ADVICE, maxBilledHours: 6, clubPrice: 49, currency: 'EUR' };
 function hasClub(user) { return !!(user && user.clubUntil && user.clubUntil >= new Date().toISOString().slice(0, 10)); }
 function quote(listing, hours, guests, user, rate) {
@@ -223,13 +223,14 @@ function quote(listing, hours, guests, user, rate) {
     guestFee = club ? 0 : round2(Math.max(subtotal * s.guestFeePct / 100, s.guestFeeMin || 0));
     hostFee = round2(subtotal * s.hostFeePct / 100);
   }
-  const vatOnFees = round2((guestFee) * (s.vatOnFeesPct || 0) / 100);
+  const vatOnFees = round2(guestFee * (s.vatOnFeesPct || 0) / 100);
+  const hostVat = round2(hostFee * (s.vatOnFeesPct || 0) / 100); // commissie is exclusief btw, ook aan verhuurderskant
   const protection = 0; // geen aparte bijdrage: schade wordt gedekt uit de commissie
   const guestTotal = round2(subtotal + guestFee + vatOnFees + protection);
-  const hostPayout = round2(subtotal - hostFee);
+  const hostPayout = round2(subtotal - hostFee - hostVat);
   const platformRevenue = round2(guestFee + hostFee + protection);
   return { hours, billedHours, pricePerHour, askingPricePerHour: listing.pricePerHour, guests, base, cleaning, subtotal, guestFee, club, vatOnFees, protection,
-    guestTotal, hostFee, hostPayout, platformRevenue, feeModel: s.feeModel };
+    guestTotal, hostFee, hostVat, hostPayout, platformRevenue, feeModel: s.feeModel };
 }
 migrate();
 

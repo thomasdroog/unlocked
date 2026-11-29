@@ -6,15 +6,17 @@ const r10 = n => Math.round(n / 10) * 10;
 // rekent het hele plan uit met de instellingen uit Beheer (commissie, groei, kosten)
 // loonkost per jaar uit het personeel (aantal, nettoloon per maand, statuut)
 const STATUS_LABEL_STAFF = { bediende: 'Bediende (werknemer)', bestuurder: 'Zelfstandig bestuurder' };
+const pv = (p, s) => String(+(p * (1 + (s.vatOnFeesPct || 0) / 100)).toFixed(2)).replace('.', ',');
 function staffRow(r, F, i) {
   const n = r.count[i] || 0, net = r.net[i] || 0;
   if (!n) return { gross: 0, loon: 0, sociaal: 0 };
+  const r10 = x => Math.round(x / 10) * 10; // per persoon afgerond op € 10, zoals in het businessplan
   if (r.status === 'bestuurder') {
-    const f = F.bestuurder; const gross = net * f.netToGross; const loon = n * gross * f.months;
-    return { gross, loon: Math.round(loon), sociaal: Math.round(net ? loon * f.socialPct / 100 : n * f.minSocial) };
+    const f = F.bestuurder; const gross = net * f.netToGross; const pp = r10(gross * f.months);
+    return { gross, loon: n * pp, sociaal: n * r10(net ? pp * f.socialPct / 100 : f.minSocial) };
   }
-  const f = F.bediende; const gross = net * f.netToGross; const loon = n * gross * f.months;
-  return { gross, loon: Math.round(loon), sociaal: Math.round(loon * f.employerPct / 100) };
+  const f = F.bediende; const gross = net * f.netToGross; const pp = r10(gross * f.months);
+  return { gross, loon: n * pp, sociaal: n * r10(pp * f.employerPct / 100) };
 }
 function computeStaff(P) {
   const st = P.staff; if (!st) return null;
@@ -34,7 +36,8 @@ function computePlan(s, factor = 1) {
     return { ...c, items, values: yrs.map(i => items.reduce((a, it) => a + it.values[i], 0)) }; });
   const kosten = yrs.map(i => costs.reduce((a, c) => a + c.values[i], 0));
   const voor = yrs.map(i => omzet[i] - kosten[i]);
-  let carry = 0; const tax = yrs.map(i => { const t = voor[i] + carry; if (t <= 0) { carry = t; return 0; } carry = 0; return r10(P.taxLow / 100 * Math.min(t, P.taxThreshold) + P.taxHigh / 100 * Math.max(0, t - P.taxThreshold)); });
+  const r5 = x => Math.round(x / 5) * 5; // zoals in het businessplan
+  let carry = 0; const tax = yrs.map(i => { const t = voor[i] + carry; if (t <= 0) { carry = t; return 0; } carry = 0; return r5(P.taxLow / 100 * Math.min(t, P.taxThreshold) + P.taxHigh / 100 * Math.max(0, t - P.taxThreshold)); });
   const na = yrs.map(i => voor[i] - tax[i]);
   const cum = na.map((_, i) => na.slice(0, i + 1).reduce((a, b) => a + b, 0));
   return { P, pct, bookings, volume, omzet, costs, kosten, voor, tax, na, cum, staff };
@@ -72,10 +75,10 @@ function pagePitch() {
   $app.innerHTML = `
   <section class="hero pitch-hero">
     <h1>Het verdienmodel van unlocked</h1>
-    <p>We verdienen enkel als er geboekt wordt: <b>${c.pct}% commissie per boeking</b>, gesplitst tussen huurder en verhuurder. Een ruimte plaatsen is gratis, en de prijzen blijven betaalbaar.</p>
+    <p>We verdienen enkel als er geboekt wordt: <b>${c.pct}% commissie per boeking</b> (exclusief btw), gesplitst tussen huurder en verhuurder. Een ruimte plaatsen is gratis, en de prijzen blijven betaalbaar.</p>
     <div class="pitch-tiles">
-      <div><b>${s.hostFeePct}%</b><span>commissie verhuurder</span></div>
-      <div><b>${s.guestFeePct}%</b><span>servicekost huurder (min. ${eur(s.guestFeeMin)})</span></div>
+      <div><b>${s.hostFeePct}%</b><span>commissie verhuurder${s.vatOnFeesPct ? ` (+ btw = ${pv(s.hostFeePct, s)}%)` : ''}</span></div>
+      <div><b>${s.guestFeePct}%</b><span>servicekost huurder, min. ${eur(s.guestFeeMin)}${s.vatOnFeesPct ? ` (+ btw = ${pv(s.guestFeePct, s)}%)` : ''}</span></div>
       <div><b>Geen borg</b><span>schade gedekt uit de commissie: schadepotje + verzekering</span></div>
     </div>
   </section>

@@ -1,6 +1,7 @@
 // unlocked: pagina "Verdienmodel & businessplan" voor de pitch.
 // Cijfers komen uit het businessplan unlocked 2027–2029 (zuinige versie).
 const PLAN_DOC = 'https://claude.ai/artifact/8n9nekqKoow6hKbJK2H1XF';
+const SCHEMA_SVG = false; // schema-afbeelding toont nog de borg; terug op true zetten met een nieuwe verdienmodel.svg
 const r10 = n => Math.round(n / 10) * 10;
 // rekent het hele plan uit met de instellingen uit Beheer (commissie, groei, kosten)
 function computePlan(s, factor = 1) {
@@ -56,12 +57,12 @@ function pagePitch() {
     <div class="pitch-tiles">
       <div><b>${s.hostFeePct}%</b><span>commissie verhuurder</span></div>
       <div><b>${s.guestFeePct}%</b><span>servicekost huurder (min. ${eur(s.guestFeeMin)})</span></div>
-      <div><b>Borg</b><span>optioneel, door de verhuurder, max. ${eur(s.maxDeposit ?? 100)}</span></div>
+      <div><b>Geen borg</b><span>schade gedekt uit de commissie: schadepotje + verzekering</span></div>
     </div>
   </section>
 
   <div class="panel"><h2>Zo werkt het verdienmodel</h2>
-    ${s.guestFeePct === 10 && s.hostFeePct === 10 && s.guestFeeMin === 2 ? `<a href="verdienmodel.svg" target="_blank" rel="noopener"><img src="verdienmodel.svg" alt="Schema van het verdienmodel: de huurder betaalt huur plus ${s.guestFeePct}% servicekost, unlocked houdt ${s.guestFeePct}% + ${s.hostFeePct}% = ${c.pct}%, de verhuurder krijgt de huur min ${s.hostFeePct}%" style="width:100%;height:auto;border-radius:12px;display:block"></a>` : (() => { const x = calcFees(s, 64); return `<div class="flow3"><div><b>Huurder</b><span>betaalt huur € 64 + ${s.guestFeePct}% servicekost = <b>${eur(x.guestTotal)}</b></span></div><div><b>unlocked</b><span>houdt ${s.guestFeePct}% + ${s.hostFeePct}% = <b>${eur(x.platform)}</b></span></div><div><b>Verhuurder</b><span>krijgt huur min ${s.hostFeePct}% = <b>${eur(x.hostPayout)}</b></span></div></div>`; })()}
+    ${SCHEMA_SVG && s.guestFeePct === 10 && s.hostFeePct === 10 && s.guestFeeMin === 2 ? `<a href="verdienmodel.svg" target="_blank" rel="noopener"><img src="verdienmodel.svg" alt="Schema van het verdienmodel: de huurder betaalt huur plus ${s.guestFeePct}% servicekost, unlocked houdt ${s.guestFeePct}% + ${s.hostFeePct}% = ${c.pct}%, de verhuurder krijgt de huur min ${s.hostFeePct}%" style="width:100%;height:auto;border-radius:12px;display:block"></a>` : (() => { const x = calcFees(s, 64); return `<div class="flow3"><div><b>Huurder</b><span>betaalt huur € 64 + ${s.guestFeePct}% servicekost = <b>${eur(x.guestTotal)}</b></span></div><div><b>unlocked</b><span>houdt ${s.guestFeePct}% + ${s.hostFeePct}% = <b>${eur(x.platform)}</b></span></div><div><b>Verhuurder</b><span>krijgt huur min ${s.hostFeePct}% = <b>${eur(x.hostPayout)}</b></span></div></div>`; })()}
   </div>
 
 
@@ -124,7 +125,7 @@ function pagePitch() {
       ${x.items.length > 1 ? x.items.map(it => `<tr class="sub"><td>${esc(it.name)}</td>${it.values.map(v => `<td>${k(v)}</td>`).join('')}</tr>`).join('') : ''}`).join('')}
     <tr class="total"><td>Totaal kosten</td>${c.kosten.map(v => `<td>${k(v)}</td>`).join('')}</tr>
     <tr class="cat"><td>${c.costs.length + 1}. Vennootschapsbelasting</td>${c.tax.map(v => `<td>${k(v)}</td>`).join('')}</tr></table>
-    <p class="note">Bedragen exclusief btw. Betaalprovider en fraude schalen mee met het aantal boekingen. Onvoorzien dekt prijsstijgingen, juridisch advies bij een geschil, een gebaar naar een klant, kapot materiaal en kleine boetes. Vennootschapsbelasting: ${c.P.taxLow}% op de eerste ${k(c.P.taxThreshold)} winst, ${c.P.taxHigh}% daarboven.</p>
+    <p class="note">Bedragen exclusief btw. Betaalprovider, fraude, itsme-verificatie en AI-chatbot schalen mee met het aantal boekingen. Onvoorzien dekt prijsstijgingen, juridisch advies bij een geschil, een gebaar naar een klant, kapot materiaal en kleine boetes. Vennootschapsbelasting: ${c.P.taxLow}% op de eerste ${k(c.P.taxThreshold)} winst, ${c.P.taxHigh}% daarboven.</p>
     <p class="note">Laag gehouden omdat we de website zelf bouwen, de oprichters het eerste jaar onbetaald werken, een AI-chatbot de meeste vragen opvangt en marketing vooral via verenigingen en mond-tot-mond loopt.</p>
   </div>
 

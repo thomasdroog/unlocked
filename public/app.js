@@ -23,7 +23,7 @@ function calcFees(s, base, cleaning = 0, club = false) {
   const gf = split && !club ? Math.max(sub * s.guestFeePct / 100, Number(s.guestFeeMin) || 0) : 0;
   const vat = gf * (s.vatOnFeesPct || 0) / 100;
   const hf = sub * (split ? s.hostFeePct : s.hostOnlyFeePct) / 100;
-  const prot = 0; // geen schadefonds meer, wel een optionele borg
+  const prot = 0; // geen borg of aparte bijdrage: schade wordt gedekt uit de commissie
   return { sub, gf, vat, hf, prot, guestTotal: sub + gf + vat + prot, hostPayout: sub - hf, platform: gf + hf + prot };
 }
 // prijsadvies: richtprijs uit de tabel + extra's per boeking
@@ -46,9 +46,9 @@ function adviceTable() {
 // voorbeelden van een boeking, berekend uit de tabel
 const PRICE_EXAMPLES = [['tuin', 'buiten', 75, 3], ['living', 'bemeubeld', 45, 4], ['werkplaats', 'onverwarmd', 75, 4], ['zaal', 'verwarmd', 110, 5]];
 const pctTxt = p => (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p) + '%';
-const depositText = (d, s) => `Borg van ${eur(d)}: wordt bij de boeking vastgehouden op je kaart (niet afgeschreven) en ${s.depositReleaseHours || 48} uur na afloop vrijgegeven, tenzij de verhuurder schade of een vuile ruimte meldt.`;
 const restrictionOf = id => (state.meta.restrictions || []).find(x => x.id === id) || { label: id, icon: '⛔' };
 const baseRulesHtml = () => `<ul class="rules">${(state.meta.baseRules || []).map(r => `<li><span class="ri">${r.icon}</span><div><b>${esc(r.title)}</b><div class="meta">${esc(r.text)}</div></div></li>`).join('')}</ul>`;
+const AMENITY_ICON = { tv: '📺', wifi: '📶', wc: '🚻', keuken: '🍳', koelkast: '🧊', parking: '🅿️', stoelen: '🪑', bbq: '🔥', muziek: '🎵', verwarming: '🌡️', rolstoel: '♿', gereedschap: '🧰', overdekt: '⛱️', tap: '🍺' };
 const PALETTE = { living: '#f3d9c6', tuin: '#cfe8c9', werkplaats: '#e5dccb', zaal: '#f6d2dd', kelder: '#d6d3ea', zolder: '#f1e6c2', garage: '#d7e1e6', keuken: '#f7dfc0', bureau: '#d3e6ef' };
 function thumb(l, cls = 'thumb') {
   if (l.image) return `<div class="${cls}" style="background-image:url('${esc(l.image)}')"></div>`;
@@ -190,8 +190,8 @@ async function pageListing(id) {
         <ul class="amen plain"><li>🪪 Huurder minstens ${l.minAge || 18} jaar</li>${l.quietFrom ? `<li>🤫 Stil vanaf ${esc(l.quietFrom)}</li>` : ''}</ul>
         ${l.rules ? `<p style="white-space:pre-line">${esc(l.rules)}</p>` : ''}</div>
       <div class="section"><h3>Basisregels van unlocked</h3><p class="note" style="margin-top:0">Deze regels gelden bij elke boeking.</p>${baseRulesHtml()}</div>
-      <div class="section"><h3>Annulering, borg & bescherming</h3>
-        <p class="note">Gratis annuleren tot 48 uur voor de start. ${l.deposit ? depositText(l.deposit, s) : 'Geen borg voor deze ruimte.'}</p></div>
+      <div class="section"><h3>Annulering & bescherming</h3>
+        <p class="note">Gratis annuleren tot 48 uur voor de start. Geen borg nodig: schade wordt gedekt door unlocked, uit een schadepotje dat we betalen met de commissie en via een collectieve verzekering.</p></div>
       <div class="section"><h3>Beoordelingen</h3>${l.reviews.length ? l.reviews.map(r => `<div class="review"><div class="row"><b>${esc(r.author)}</b><span class="stars">${'★'.repeat(r.stars)}${'☆'.repeat(5 - r.stars)}</span></div><div class="meta">${fmtDate(r.date)}</div><p style="margin:.4em 0 0">${esc(r.text)}</p></div>`).join('') : '<p class="meta">Nog geen beoordelingen.</p>'}</div>
     </div>
     <aside class="bookbox">
@@ -261,7 +261,6 @@ function breakdownHtml(q, view) {
     ${q.guestFee ? `<tr><td>Servicekosten unlocked</td><td>${eur(q.guestFee)}</td></tr>` : q.club ? `<tr><td>Servicekosten <span class="meta">(verenigingsabonnement)</span></td><td>gratis</td></tr>` : ''}
     ${q.vatOnFees ? `<tr><td>Btw op servicekosten</td><td>${eur(q.vatOnFees)}</td></tr>` : ''}
     <tr class="total"><td>Totaal</td><td>${eur(q.guestTotal)}</td></tr>
-    ${q.deposit ? `<tr class="muted"><td>Borg (vastgehouden, niet aangerekend)</td><td>${eur(q.deposit)}</td></tr>` : ''}
   </table>`;
 }
 
@@ -270,84 +269,108 @@ async function pageListingForm(editId) {
   if (!state.user) { $app.innerHTML = `<div class="panel"><h1>Verhuur je ruimte</h1><p>Heb je een living, tuin, kelder of werkplaats die vaak leeg staat? Zet ze op unlocked en verdien bij.</p><button class="btn" id="li">Log in om te starten</button></div>`; $app.querySelector('#li').onclick = () => showLogin(route); return; }
   const l = editId ? await api('/listings/' + editId) : { type: 'living', minHours: 2, openFrom: '09:00', openUntil: '23:00', amenities: [], occasions: [] };
   const m = state.meta; const s = m.settings;
+  const kind0 = l.spaceKind || guessKind(l.type, l.amenities);
+  const KIND_ICON = { buiten: '🌤️', onverwarmd: '🧱', verwarmd: '🔥', bemeubeld: '🛋️' };
+  const stepper = (name, val, min, lbl, sub) => `<div class="stepper-row"><div><b>${lbl}</b>${sub ? `<div class="meta">${sub}</div>` : ''}</div><div class="stepper"><button type="button" data-step="${name}" data-d="-1" aria-label="minder">−</button><input type="number" name="${name}" min="${min}" value="${esc(val)}" required><button type="button" data-step="${name}" data-d="1" aria-label="meer">+</button></div></div>`;
+  const STEPS = [
+    ['Soort ruimte', `<h2>Wat voor ruimte verhuur je?</h2>
+      <div class="tiles">${m.types.map(t => `<label class="tile"><input type="radio" name="type" value="${t.id}" ${l.type === t.id ? 'checked' : ''}><span class="ti">${t.icon}</span><span>${esc(t.label)}</span></label>`).join('')}</div>
+      <h3 class="wiz-sub">Hoe is je ruimte ingericht?</h3>
+      <div class="tiles wide">${m.spaceKinds.map(k => `<label class="tile"><input type="radio" name="spaceKind" value="${k.key}" ${kind0 === k.key ? 'checked' : ''}><span class="ti">${KIND_ICON[k.key] || '📍'}</span><span>${esc(k.label)}</span></label>`).join('')}</div>`],
+    ['Ligging', `<h2>Waar ligt je ruimte?</h2><p class="wiz-lead">Huurders zien enkel de gemeente en de wijk. Het exacte adres krijgen ze pas na een bevestigde boeking.</p>
+      <label class="field big"><span>Gemeente</span><input name="city" required value="${esc(l.city)}" placeholder="bv. Hasselt"></label>
+      <label class="field big"><span>Wijk of deelgemeente (optioneel)</span><input name="area" value="${esc(l.area)}" placeholder="bv. Kiewit"></label>`],
+    ['De basis', `<h2>Vertel iets over de basis</h2>
+      ${stepper('capacity', l.capacity || 10, 1, 'Personen', 'Hoeveel mensen mogen er maximaal zijn?')}
+      ${stepper('sizeM2', l.sizeM2 || 40, 1, 'Oppervlakte in m²', 'Bepaalt mee de richtprijs')}
+      ${stepper('minHours', l.minHours || 2, 1, 'Minimum aantal uren', 'Kortste boeking die je aanvaardt')}
+      <div class="two" style="margin-top:18px"><label class="field big"><span>Beschikbaar vanaf</span><select name="openFrom">${timeOptions(l.openFrom)}</select></label><label class="field big"><span>Beschikbaar tot</span><select name="openUntil">${timeOptions(l.openUntil)}</select></label></div>
+      <h3 class="wiz-sub">Hoe wil je boekingen ontvangen?</h3>
+      <div class="tiles wide two-col"><label class="tile left"><input type="radio" name="instantBook" value="" ${!l.instantBook ? 'checked' : ''}><span class="ti">✋</span><span><b>Op aanvraag</b><br><small>Jij bevestigt elke boeking</small></span></label>
+      <label class="tile left"><input type="radio" name="instantBook" value="1" ${l.instantBook ? 'checked' : ''}><span class="ti">⚡</span><span><b>Direct boeken</b><br><small>Huurders boeken meteen</small></span></label></div>`],
+    ['Voorzieningen', `<h2>Wat biedt je ruimte?</h2><p class="wiz-lead">Kies alles wat huurders mogen gebruiken.</p>
+      <div class="tiles">${m.amenities.map(a => `<label class="tile"><input type="checkbox" name="amenities" value="${a.id}" ${l.amenities?.includes(a.id) ? 'checked' : ''}><span class="ti">${AMENITY_ICON[a.id] || '✔️'}</span><span>${esc(a.label)}</span></label>`).join('')}</div>`],
+    ['Huisregels', `<h2>Waarvoor mag je ruimte gebruikt worden?</h2><p class="wiz-lead">Huurders kunnen enkel boeken voor wat je hier aanduidt, of voor "iets anders" met uitleg, en dan beslis jij.</p>
+      <div class="tiles">${m.occasions.map(o => `<label class="tile"><input type="checkbox" name="occasions" value="${o.id}" ${l.occasions?.includes(o.id) ? 'checked' : ''}><span class="ti">${o.icon}</span><span>${esc(o.label)}</span></label>`).join('')}</div>
+      <h3 class="wiz-sub">Wat mag niet?</h3>
+      <div class="chips-select">${(m.restrictions || []).map(r => `<label class="pill"><input type="checkbox" name="restrictions" value="${r.id}" ${l.restrictions?.includes(r.id) ? 'checked' : ''}><span>${r.icon} ${esc(r.label)}</span></label>`).join('')}</div>
+      <div class="two" style="margin-top:16px"><label class="field big"><span>Minimumleeftijd huurder</span><select name="minAge">${[16, 18, 21, 25].map(a => `<option value="${a}" ${(l.minAge || 18) === a ? 'selected' : ''}>${a} jaar</option>`).join('')}</select></label>
+      <label class="field big"><span>Stil vanaf</span><select name="quietFrom"><option value="">Geen stille uren</option>${['20:00', '21:00', '22:00', '23:00', '00:00', '01:00'].map(t => `<option ${l.quietFrom === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+      <label class="field big"><span>Extra huisregels (optioneel)</span><textarea name="rules" placeholder="bv. Schoenen uit, afval sorteren in de blauwe zak">${esc(l.rules)}</textarea></label>
+      <p class="note">De basisregels van unlocked gelden altijd: de ruimte achterlaten zoals je ze vond, de uren en het aantal personen respecteren, de buren respecteren en schade melden.</p>`],
+    ['Foto en titel', `<h2>Maak je ruimte aantrekkelijk</h2>
+      <label class="dropzone" id="drop"><input type="file" accept="image/png,image/jpeg,image/webp" id="photo"><input type="hidden" name="image" value="${esc(l.image || '')}">
+        <div id="photoPrev">${l.image ? `<img src="${esc(l.image)}" alt="">` : `<span class="ti">📷</span><b>Voeg een foto toe</b><span class="meta">Een heldere foto bij daglicht werkt het best</span>`}</div></label>
+      <label class="field big"><span>Titel</span><input name="title" maxlength="90" required value="${esc(l.title)}" placeholder="bv. Gezellige kelderbar met groot scherm"></label>
+      <label class="field big"><span>Beschrijving</span><textarea name="description" placeholder="Wat maakt je ruimte fijn? Wat is er aanwezig?">${esc(l.description)}</textarea></label>`],
+    ['Prijs', `<h2>Stel je prijs in</h2><p class="wiz-lead">Je kiest zelf je prijs. Huurders kunnen een bod doen, en jij beslist of je het aanvaardt.</p>
+      <div class="price-big"><span>€</span><input type="number" step="0.5" min="1" name="pricePerHour" required value="${esc(l.pricePerHour)}" placeholder="0"><span class="per">per uur</span></div>
+      <div id="hint" class="price-hint"></div>
+      <div id="advice" class="advice-card"></div>
+      <div id="earn" class="earn-card"></div>
+      <div class="two" style="margin-top:18px"><label class="field big"><span>Vaste kost per boeking (optioneel)</span><input type="number" step="0.5" min="0" name="cleaningFee" value="${esc(l.cleaningFee || 0)}"></label></div>
+      <p class="note">Geen borg nodig. Is er schade, dan meld je dat bij je boekingen en vergoedt unlocked je uit het schadepotje of via de verzekering.</p>`],
+    ['Overzicht', `<h2>${editId ? 'Klaar om op te slaan' : 'Klaar om te publiceren'}</h2><p class="wiz-lead">Zo zien huurders je ruimte.</p><div id="preview"></div>`],
+  ];
+  let step = 0;
   $app.innerHTML = `
-  <h1>${editId ? 'Ruimte bewerken' : 'Verhuur je ruimte'}</h1>
-  <form id="lf">
-    <div class="panel"><h3>De basis</h3>
-      <label class="field"><span>Titel</span><input name="title" maxlength="90" required value="${esc(l.title)}" placeholder="bv. Gezellige kelderbar met groot scherm"></label>
-      <div class="three">
-        <label class="field"><span>Type ruimte</span><select name="type">${m.types.map(t => `<option value="${t.id}" ${l.type === t.id ? 'selected' : ''}>${t.icon} ${t.label}</option>`).join('')}</select></label>
-        <label class="field"><span>Soort ruimte (voor de richtprijs)</span><select name="spaceKind">${m.spaceKinds.map(k => `<option value="${k.key}" ${(l.spaceKind || guessKind(l.type, l.amenities)) === k.key ? 'selected' : ''}>${esc(k.label)}</option>`).join('')}</select></label>
-        <label class="field"><span>Gemeente</span><input name="city" required value="${esc(l.city)}" placeholder="bv. Gent"></label>
-        <label class="field"><span>Wijk / deelgemeente</span><input name="area" value="${esc(l.area)}"></label>
-      </div>
-      <label class="field"><span>Beschrijving</span><textarea name="description" placeholder="Wat maakt je ruimte fijn? Wat is er aanwezig?">${esc(l.description)}</textarea></label>
-      <label class="field"><span>Foto (optioneel)</span><input type="file" accept="image/png,image/jpeg,image/webp" id="photo"><input type="hidden" name="image" value="${esc(l.image || '')}"></label>
-      <div id="photoPrev">${l.image ? `<img src="${esc(l.image)}" style="max-width:240px;border-radius:10px">` : ''}</div>
-    </div>
-    <div class="panel"><h3>Capaciteit & beschikbaarheid</h3>
-      <div class="three">
-        <label class="field"><span>Max. personen</span><input type="number" name="capacity" min="1" required value="${esc(l.capacity)}"></label>
-        <label class="field"><span>Oppervlakte (m²)</span><input type="number" name="sizeM2" min="0" value="${esc(l.sizeM2)}"></label>
-        <label class="field"><span>Minimum aantal uren</span><input type="number" name="minHours" min="1" value="${esc(l.minHours)}"></label>
-        <label class="field"><span>Beschikbaar vanaf</span><select name="openFrom">${timeOptions(l.openFrom)}</select></label>
-        <label class="field"><span>Beschikbaar tot</span><select name="openUntil">${timeOptions(l.openUntil)}</select></label>
-        <label class="field"><span>Boekingswijze</span><select name="instantBook"><option value="">Op aanvraag (jij bevestigt)</option><option value="1" ${l.instantBook ? 'selected' : ''}>Direct boeken</option></select></label>
-      </div>
-    </div>
-    <div class="panel"><h3>Prijs</h3>
-      <div class="three">
-        <label class="field"><span>Prijs per uur (€)</span><input type="number" step="0.5" min="1" name="pricePerHour" required value="${esc(l.pricePerHour)}"></label>
-        <label class="field"><span>Vaste kost per boeking (€, bv. schoonmaak, beamer)</span><input type="number" step="0.5" min="0" name="cleaningFee" value="${esc(l.cleaningFee || 0)}"></label>
-        <label class="field"><span>Borg (optioneel)</span><select name="deposit">${[0, 25, 50, 75, 100].filter(x => x <= (s.maxDeposit || 100)).map(x => `<option value="${x}" ${(l.deposit || 0) === x ? 'selected' : ''}>${x ? eur(x).replace(',00', '') : 'Geen borg'}</option>`).join('')}</select></label>
-      </div>
-      <div id="advice" class="advice"></div>
-      <p class="note">Borgadvies: geen borg voor een tuin, € 25–50 voor een living, € 50–100 voor een werkplaats met gereedschap of een feestruimte. De borg wordt vastgehouden en 48 uur na de boeking vrijgegeven. Schade boven de borg dekt de collectieve verzekering van unlocked.</p>
-      <div id="hint" class="note"></div>
-      <div id="earn" class="busy" style="background:var(--brand-soft)"></div>
-      <div class="three" style="margin-top:12px">
-        <label class="field"><span>Mogen huurders een bod doen?</span><select name="acceptsOffers"><option value="1" ${l.acceptsOffers !== false ? 'selected' : ''}>Ja, zoals bij Vinted</option><option value="" ${l.acceptsOffers === false ? 'selected' : ''}>Nee, vaste prijs</option></select></label>
-        <label class="field"><span>Laagste bod dat je wil zien</span><select name="minOfferPct">${[50, 60, 70, 80, 90].map(x => `<option value="${x}" ${(l.minOfferPct || 70) === x ? 'selected' : ''}>${x}% van je prijs</option>`).join('')}</select></label>
-      </div>
-      <p class="note">Bij een bod kies jij: aanvaarden, weigeren of een tegenbod doen. Een bod vervalt na 24 uur. De commissie wordt berekend op de prijs die jullie afspreken.</p>
-    </div>
-    <div class="panel"><h3>✅ Wat mag hier?</h3><p class="note" style="margin-top:0">Kies de gelegenheden die je toelaat. Huurders kunnen enkel boeken voor deze gelegenheden (of "iets anders" met uitleg, wat jij dan beoordeelt).</p><div class="checkgrid">${m.occasions.map(o => `<label><input type="checkbox" name="occasions" value="${o.id}" ${l.occasions?.includes(o.id) ? 'checked' : ''}> ${o.icon} ${o.label}</label>`).join('')}</div></div>
-    <div class="panel"><h3>⛔ Wat mag niet?</h3><div class="checkgrid">${(m.restrictions || []).map(r => `<label><input type="checkbox" name="restrictions" value="${r.id}" ${l.restrictions?.includes(r.id) ? 'checked' : ''}> ${r.icon} ${r.label}</label>`).join('')}</div>
-      <div class="three" style="margin-top:12px">
-        <label class="field"><span>Minimumleeftijd huurder</span><select name="minAge">${[16, 18, 21, 25].map(a => `<option value="${a}" ${(l.minAge || 18) === a ? 'selected' : ''}>${a} jaar</option>`).join('')}</select></label>
-        <label class="field"><span>Stil vanaf</span><select name="quietFrom"><option value="">Geen stille uren</option>${['20:00', '21:00', '22:00', '23:00', '00:00', '01:00'].map(t => `<option ${l.quietFrom === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      </div></div>
-    <div class="panel"><h3>Voorzieningen</h3><div class="checkgrid">${m.amenities.map(a => `<label><input type="checkbox" name="amenities" value="${a.id}" ${l.amenities?.includes(a.id) ? 'checked' : ''}> ${a.label}</label>`).join('')}</div></div>
-    <div class="panel"><h3>Extra huisregels</h3><p class="note" style="margin-top:0">De basisregels van unlocked gelden altijd: de ruimte achterlaten zoals je ze vond, de uren en het aantal personen respecteren, de buren respecteren en schade melden. Hier zet je wat specifiek is voor jouw ruimte.</p><label class="field"><textarea name="rules" placeholder="bv. Schoenen uit, afval sorteren in de blauwe zak">${esc(l.rules)}</textarea></label></div>
-    <button class="btn accent">${editId ? 'Wijzigingen opslaan' : 'Ruimte publiceren'}</button>
+  <form id="lf" class="wiz" novalidate>
+    <input type="hidden" name="acceptsOffers" value="${l.acceptsOffers === false ? '' : '1'}"><input type="hidden" name="minOfferPct" value="${l.minOfferPct || 70}">
+    <div class="wiz-top"><span class="meta">${editId ? 'Ruimte bewerken' : 'Verhuur je ruimte'}</span><div class="wiz-dots">${STEPS.map(([t], i) => `<button type="button" class="wiz-dot" data-go="${i}" title="${t}">${t}</button>`).join('')}</div></div>
+    ${STEPS.map(([, html], i) => `<section class="wiz-step" data-i="${i}">${html}</section>`).join('')}
+    <div class="wiz-bar"><div class="wiz-progress"><i id="wizFill"></i></div>
+      <div class="wiz-actions"><button type="button" class="linkbtn" id="wizBack">Terug</button>
+      <div>${editId ? `<button type="submit" class="btn secondary" id="wizSave">Opslaan</button> ` : ''}<button type="button" class="btn accent" id="wizNext">Volgende</button></div></div></div>
   </form>`;
   const f = $app.querySelector('#lf');
+  const show = i => {
+    step = Math.max(0, Math.min(STEPS.length - 1, i));
+    f.querySelectorAll('.wiz-step').forEach(x => x.classList.toggle('active', Number(x.dataset.i) === step));
+    f.querySelectorAll('.wiz-dot').forEach((x, j) => { x.classList.toggle('on', j === step); x.classList.toggle('done', j < step); });
+    f.querySelector('#wizFill').style.width = `${(step + 1) / STEPS.length * 100}%`;
+    f.querySelector('#wizBack').style.visibility = step ? 'visible' : 'hidden';
+    const last = step === STEPS.length - 1; const nx = f.querySelector('#wizNext');
+    nx.textContent = last ? (editId ? 'Wijzigingen opslaan' : 'Ruimte publiceren') : 'Volgende';
+    if (last) renderPreview();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const valid = i => { for (const el of f.querySelectorAll(`.wiz-step[data-i="${i}"] [required]`)) if (!el.checkValidity()) { show(i); el.reportValidity(); return false; } return true; };
+  f.querySelector('#wizNext').onclick = () => { if (step === STEPS.length - 1) return f.requestSubmit(); if (valid(step)) show(step + 1); };
+  f.querySelector('#wizBack').onclick = () => show(step - 1);
+  f.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const to = Number(b.dataset.go); if (to > step && !editId) { for (let i = step; i < to; i++) if (!valid(i)) return; } show(to); });
+  f.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { const inp = f.elements[b.dataset.step]; const d = Number(b.dataset.d) * (b.dataset.step === 'sizeM2' ? 5 : 1); inp.value = Math.max(Number(inp.min) || 0, (Number(inp.value) || 0) + d); f.dispatchEvent(new Event('input')); });
+  const renderPreview = () => {
+    const d = Object.fromEntries(new FormData(f)); const t = typeOf(d.type);
+    f.querySelector('#preview').innerHTML = `<div class="preview-card">${d.image ? `<div class="pv-img" style="background-image:url('${esc(d.image)}')"></div>` : `<div class="pv-img ph">${t.icon}</div>`}
+      <div class="pv-body"><b>${esc(d.title || 'Zonder titel')}</b><div class="meta">${t.icon} ${esc(t.label)} · ${esc(d.city || '')}${d.area ? ', ' + esc(d.area) : ''}</div>
+      <div class="meta">${esc(d.capacity)} personen · ${esc(d.sizeM2)} m² · ${esc(kindOf(d.spaceKind).label.toLowerCase())}</div>
+      <div style="margin-top:6px"><b>${eur(Number(d.pricePerHour) || 0)}</b> per uur${d.instantBook ? ' · direct boeken' : ' · op aanvraag'}</div></div></div>`;
+  };
   const earn = () => {
     const adv = priceAdvice(f.spaceKind.value, f.sizeM2.value, new FormData(f).getAll('amenities'));
-    f.querySelector('#advice').innerHTML = `<div class="row"><b>💡 Prijsadvies: ${eur(adv.hourly)} per uur${adv.perBooking ? ` + ${eur(adv.perBooking)} per boeking` : ''}</b><button type="button" class="btn small secondary" id="useAdvice">Neem over</button></div>
-      <ul>${adv.lines.map(x => `<li>${x}</li>`).join('')}</ul>
-      <div class="meta">Dit is een richtprijs: je kiest zelf of je iets meer of minder vraagt. Per gebruik: vergadering, vereniging, workshop, sport kijken of spelavond ${eur(adv.hourly)} · feest ${pctTxt(adv.functions.feest)} (${eur(adv.hourly * (1 + adv.functions.feest / 100))}) · fotoshoot of commercieel ${pctTxt(adv.functions.fotoshoot)} (${eur(adv.hourly * (1 + adv.functions.fotoshoot / 100))}) · vaste wekelijkse boeking ${pctTxt(adv.functions.wekelijks)} (${eur(adv.hourly * (1 + adv.functions.wekelijks / 100))}).</div>`;
+    f.querySelector('#advice').innerHTML = `<div class="row"><div><div class="meta">💡 Richtprijs van unlocked</div><b class="adv-price">± ${eur(adv.hourly)} per uur</b>${adv.perBooking ? `<div class="meta">+ ${eur(adv.perBooking)} per boeking voor extra's</div>` : ''}</div><button type="button" class="btn small secondary" id="useAdvice">Neem over</button></div>
+      <details><summary>Hoe komt dit bedrag tot stand?</summary><ul>${adv.lines.map(x => `<li>${x}</li>`).join('')}</ul>
+      <div class="meta">Per gebruik: feest ${pctTxt(adv.functions.feest)}, fotoshoot of commercieel ${pctTxt(adv.functions.fotoshoot)}, vaste wekelijkse boeking ${pctTxt(adv.functions.wekelijks)}.</div></details>`;
     f.querySelector('#useAdvice').onclick = () => { f.pricePerHour.value = adv.hourly; f.cleaningFee.value = adv.perBooking; earn(); };
     const p = Number(f.pricePerHour.value) || 0, c = Number(f.cleaningFee.value) || 0;
-    const pct = s.feeModel === 'host_only' ? s.hostOnlyFeePct : s.hostFeePct;
     const x = calcFees(s, p * 3, c);
-    const ceiling = adv.hourly * 1.3;
-    f.querySelector('#hint').innerHTML = p > ceiling
-      ? `<span style="color:var(--danger)">⚠️ Dat is ruim boven de richtprijs (± ${eur(adv.hourly)} per uur). Dat mag, maar te dure ruimtes worden minder geboekt. Huurders kunnen wel nog een bod doen.</span>`
-      : p && p > adv.hourly ? `Iets boven de richtprijs (± ${eur(adv.hourly)} per uur). Prima als je ruimte extra's heeft.` : '';
-    f.querySelector('#earn').innerHTML = p ? `Voorbeeld: een boeking van 3 uur kost de huurder <b>${eur(x.guestTotal)}</b> in totaal en levert jou <b>${eur(x.hostPayout)}</b> op (na ${pct}% commissie).` : 'Vul een prijs in om te zien wat je verdient.';
+    f.querySelector('#hint').innerHTML = p > adv.hourly * 1.3
+      ? `<span style="color:var(--danger)">Ruim boven de richtprijs. Dat mag, maar te dure ruimtes worden minder geboekt.</span>`
+      : p && p > adv.hourly ? `Iets boven de richtprijs, prima als je ruimte extra's heeft.` : p ? '✓ In lijn met de richtprijs' : '';
+    f.querySelector('#earn').innerHTML = p ? `<div class="row"><span>Huurder betaalt voor 3 uur</span><b>${eur(x.guestTotal)}</b></div><div class="row"><span>Jij verdient</span><b class="adv-price">${eur(x.hostPayout)}</b></div><div class="meta">Na ${s.hostFeePct}% commissie. Plaatsen is gratis.</div>` : '';
   };
-  f.oninput = earn; earn();
-  f.type.addEventListener('change', () => { f.spaceKind.value = guessKind(f.type.value, new FormData(f).getAll('amenities')); earn(); });
+  f.oninput = earn; earn(); show(0);
+  f.addEventListener('change', e => { if (e.target.name === 'type') { f.querySelector(`input[name=spaceKind][value="${guessKind(e.target.value, new FormData(f).getAll('amenities'))}"]`).checked = true; earn(); } });
   f.querySelector('#photo').onchange = e => {
     const file = e.target.files[0]; if (!file) return;
     if (file.size > 5e6) return toast('Foto is te groot (max 5 MB).', true);
     const r = new FileReader();
-    r.onload = async () => { try { const { url } = await api('/upload', { method: 'POST', body: { dataUrl: r.result } }); f.image.value = url; f.querySelector('#photoPrev').innerHTML = `<img src="${url}" style="max-width:240px;border-radius:10px">`; } catch (err) { toast(err.message, true); } };
+    r.onload = async () => { try { const { url } = await api('/upload', { method: 'POST', body: { dataUrl: r.result } }); f.image.value = url; f.querySelector('#photoPrev').innerHTML = `<img src="${url}" alt="">`; } catch (err) { toast(err.message, true); } };
     r.readAsDataURL(file);
   };
   f.onsubmit = async e => {
     e.preventDefault();
+    for (let i = 0; i < STEPS.length; i++) if (!valid(i)) return;
     const fd = new FormData(f); const b = Object.fromEntries(fd);
     b.occasions = fd.getAll('occasions'); b.restrictions = fd.getAll('restrictions'); b.amenities = fd.getAll('amenities'); b.instantBook = !!b.instantBook; b.acceptsOffers = !!b.acceptsOffers;
     try {
@@ -386,7 +409,7 @@ async function pageBookings() {
         ${b.occasion ? `<div class="meta">${b.occasion === 'anders' ? 'Andere gelegenheid' : `${state.meta.occasions.find(x => x.id === b.occasion)?.icon || ''} ${esc(label('occasions', b.occasion))}`}</div>` : ''}
         ${b.purpose ? `<div class="meta">“${esc(b.purpose)}”</div>` : ''}
         ${b.offers?.length ? negoChat(b, bookingTab === 'host' ? 'verhuurder' : 'huurder') : ''}
-        ${b.price.deposit && b.depositStatus ? `<div class="meta">🔒 Borg ${eur(b.price.deposit)}: ${b.depositStatus}${b.depositClaim ? ` (${eur(b.depositClaim.amount)}: “${esc(b.depositClaim.reason)}”${b.depositClaim.photos?.length ? `, ${b.depositClaim.photos.map((u, i) => `<a href="${esc(u)}" target="_blank">foto ${i + 1}</a>`).join(' ')}` : ''}, unlocked beslist)` : ''}</div>` : ''}
+        ${b.damageReport ? `<div class="meta">🛠️ Schade gemeld (${eur(b.damageReport.amount)}): “${esc(b.damageReport.reason)}”${b.damageReport.photos?.length ? `, ${b.damageReport.photos.map((u, i) => `<a href="${esc(u)}" target="_blank">foto ${i + 1}</a>`).join(' ')}` : ''}. ${esc(b.damageReport.status)}, unlocked betaalt uit het schadepotje of via de verzekering.</div>` : ''}
         <div class="meta">${bookingTab === 'host' ? `Jij ontvangt <b>${eur(b.price.hostPayout)}</b> (huur ${eur(b.price.subtotal)} − commissie ${eur(b.price.hostFee)})` : `Totaal <b>${eur(b.price.guestTotal)}</b>`}</div>
       </div>
       <div class="actions">
@@ -394,7 +417,7 @@ async function pageBookings() {
         ${bookingTab === 'host' && b.status === 'bod' ? `<button class="btn small" data-act="bevestig" data-id="${b.id}">Bod aanvaarden</button><button class="btn small secondary" data-nego="tegenbod" data-id="${b.id}">Tegenbod</button><button class="btn small danger" data-act="weiger" data-id="${b.id}">Weigeren</button>` : ''}
         ${bookingTab === 'guest' && b.status === 'tegenbod' ? `<button class="btn small" data-act="aanvaard" data-id="${b.id}">Tegenbod aanvaarden</button>${lastOf(b, 'verhuurder') - (lastOf(b, 'huurder') || 0) > 0.5 ? `<button class="btn small secondary" data-nego="bod" data-id="${b.id}">Nieuw bod</button>` : ''}<button class="btn small danger" data-act="weiger" data-id="${b.id}">Weigeren</button>` : ''}
         ${['aangevraagd', 'bevestigd', 'bod', 'tegenbod'].includes(b.status) && !isPast(b) ? `<button class="btn small secondary" data-act="annuleer" data-id="${b.id}">Annuleren</button>` : ''}
-        ${bookingTab === 'host' && b.depositStatus === 'vastgehouden' && b.date <= today() ? `<button class="btn small danger" data-claim="${b.id}" data-max="${b.price.deposit}">Schade melden</button>` : ''}
+        ${bookingTab === 'host' && b.status === 'bevestigd' && !b.damageReport && b.date <= today() && Date.now() < new Date(`${b.date}T${b.end === '23:59' ? '23:59' : b.end}:00`).getTime() + (state.meta.settings.damageReportHours || 48) * 3600e3 ? `<button class="btn small danger" data-claim="${b.id}">Schade melden</button>` : ''}
         ${bookingTab === 'guest' && b.status === 'bevestigd' && !b.reviewed ? `<button class="btn small secondary" data-review="${b.id}">Beoordelen</button>` : ''}
       </div></div>`).join('')
     : `<div class="empty">${bookingTab === 'guest' ? 'Nog geen boekingen. <a href="#/">Zoek een ruimte</a>.' : 'Nog geen aanvragen voor je ruimtes.'}</div>`}`;
@@ -405,10 +428,10 @@ async function pageBookings() {
   });
   $app.querySelectorAll('[data-review]').forEach(b => b.onclick = () => showReview(b.dataset.review));
   $app.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => {
-    const m = document.getElementById('modal'); const max = Number(b.dataset.max);
-    m.innerHTML = `<div class="modal-box"><h2>Schade melden</h2><p class="note">Werd de ruimte beschadigd of niet proper achtergelaten? Je kan tot ${eur(max)} van de borg inhouden. unlocked bekijkt de melding en beslist. Schade boven de borg gaat naar de collectieve verzekering.</p>
+    const m = document.getElementById('modal');
+    m.innerHTML = `<div class="modal-box"><h2>Schade melden</h2><p class="note">Werd de ruimte beschadigd of niet proper achtergelaten? Meld het binnen ${state.meta.settings.damageReportHours || 48} uur na de boeking, met foto's. unlocked bekijkt de melding en vergoedt je: kleine schade uit het schadepotje dat we betalen met de commissie, grotere schade via de collectieve verzekering. De huurder betaalt geen borg.</p>
       <form id="clf"><label class="field"><span>Foto's (optioneel)</span><input type="file" accept="image/png,image/jpeg,image/webp" multiple id="clPhotos"></label><div id="clPrev" class="meta"></div>
-      <label class="field"><span>Bedrag (€)</span><input type="number" name="amount" step="1" min="1" max="${max}" required></label>
+      <label class="field"><span>Geschatte kost (€)</span><input type="number" name="amount" step="1" min="1" required></label>
       <label class="field"><span>Wat is er gebeurd?</span><textarea name="reason" required placeholder="bv. glas gebroken, afval blijven liggen"></textarea></label>
       <button class="btn block danger">Melding versturen</button></form></div>`;
     m.classList.remove('hidden'); m.onclick = ev => { if (ev.target === m) m.classList.add('hidden'); };
@@ -486,8 +509,7 @@ async function pageAdmin() {
         <label class="field"><span>Servicekost huurder (%)</span><input type="number" step="0.1" min="0" name="guestFeePct" value="${s.guestFeePct}"></label>
         <label class="field"><span>Commissie verhuurder (%)</span><input type="number" step="0.1" min="0" name="hostFeePct" value="${s.hostFeePct}"></label>
         <label class="field"><span>Minimum servicekost huurder (€)</span><input type="number" step="0.5" min="0" name="guestFeeMin" value="${s.guestFeeMin}"></label>
-        <label class="field"><span>Maximale borg (€)</span><input type="number" step="5" min="0" name="maxDeposit" value="${s.maxDeposit}"></label>
-        <label class="field"><span>Borg vrijgeven na (uur)</span><input type="number" step="1" min="1" name="depositReleaseHours" value="${s.depositReleaseHours}"></label>
+        <label class="field"><span>Schade melden tot (uur na de boeking)</span><input type="number" step="1" min="1" name="damageReportHours" value="${s.damageReportHours || 48}"></label>
         <label class="field"><span>Dagprijs: max. aangerekende uren</span><input type="number" step="1" min="0" name="maxBilledHours" value="${s.maxBilledHours}"></label>
         <label class="field"><span>Verenigingsabonnement (€ per jaar)</span><input type="number" step="1" min="0" name="clubPrice" value="${s.clubPrice}"></label>
         <label class="field"><span>Btw op servicekost huurder (%)</span><input type="number" step="1" min="0" name="vatOnFeesPct" value="${s.vatOnFeesPct}"></label>
@@ -568,7 +590,7 @@ function pageHow() {
   <div class="step"><div class="n">2</div><h3>Boek per uur</h3><p>Je ziet vooraf de volledige prijs. Sommige ruimtes boek je direct, andere op aanvraag.</p></div>
   <div class="step"><div class="n">3</div><h3>Geniet & beoordeel</h3><p>Na afloop laat je een beoordeling achter zodat anderen weten wat ze kunnen verwachten.</p></div></div>
   <h2 style="margin-top:28px">Voor verhuurders</h2>
-  <div class="steps"><div class="step"><div class="n">1</div><h3>Plaats je ruimte</h3><p>Gratis. Kies zelf je prijs per uur, schoonmaakkost, borg en beschikbare uren.</p></div>
+  <div class="steps"><div class="step"><div class="n">1</div><h3>Plaats je ruimte</h3><p>Gratis. Kies zelf je prijs per uur, schoonmaakkost en beschikbare uren.</p></div>
   <div class="step"><div class="n">2</div><h3>Jij beslist</h3><p>Bevestig of weiger aanvragen, of zet direct boeken aan.</p></div>
   <div class="step"><div class="n">3</div><h3>Verdien bij</h3><p>Je krijgt de huurprijs min een kleine commissie uitbetaald.</p></div></div>
   <div class="panel" style="margin-top:28px"><h2>Basisregels</h2><p>Bij elke boeking gaat de huurder akkoord met deze regels. Daarnaast kiest elke verhuurder zelf wat er wel en niet mag in de ruimte, zoals geen vrijgezellenfeesten of een minimumleeftijd.</p>${baseRulesHtml()}</div>
@@ -578,7 +600,7 @@ function pageHow() {
   <table class="list" style="margin:10px 0"><tr><th>Voorbeeld</th><th>Huur</th><th>Huurder betaalt</th><th>Verhuurder krijgt</th></tr>
   ${PRICE_EXAMPLES.map(([t, k, m2, h]) => { const p = adviceFor(k, m2); const x = calcFees(s, h * p); return `<tr><td>${typeOf(t).icon} ${esc(typeOf(t).label)}, ${m2} m²</td><td>${h} uur × ${eur(p)}</td><td>${eur(x.guestTotal)}</td><td>${eur(x.hostPayout)}</td></tr>`; }).join('')}</table>
   <p class="note">Een hele dag kost nooit meer dan ${s.maxBilledHours} uur huur. Verenigingen met een <a href="#/vereniging">abonnement van ${eur(s.clubPrice).replace(',00', '')} per jaar</a> betalen geen servicekosten.</p>
-  <p class="note">Verhuurders kunnen een borg vragen van maximaal ${eur(s.maxDeposit || 150).replace(',00', '')}. Die wordt vastgehouden en ${s.depositReleaseHours || 48} uur na de boeking vrijgegeven, tenzij er schade is of de ruimte niet proper werd achtergelaten.</p></div>`;
+  <p class="note">Geen borg: huurders betalen enkel huur en servicekost. Is er schade of werd de ruimte niet proper achtergelaten, dan meldt de verhuurder dat binnen ${s.damageReportHours || 48} uur. unlocked vergoedt uit het schadepotje (betaald met de commissie) of via de collectieve verzekering.</p></div>`;
 }
 
 // ---------- pagina: verenigingsabonnement ----------

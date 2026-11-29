@@ -5,6 +5,7 @@
     "feeRev2": true,
     "planRev2": true,
     "planRev3": true,
+    "planRev4": true,
     "adviceRev2": true,
     "guestFeeMin": 2,
     "hostFeePct": 10,
@@ -13,90 +14,53 @@
     "maxBilledHours": 6,
     "clubPrice": 49,
     "currency": "EUR",
-    "maxDeposit": 100,
-    "depositReleaseHours": 48
+    "damageReportHours": 48
   },
   "types": [
     {
       "id": "living",
       "label": "Living",
-      "icon": "🛋️",
-      "priceRange": {
-        "min": 10,
-        "max": 20
-      }
+      "icon": "🛋️"
     },
     {
       "id": "tuin",
       "label": "Tuin",
-      "icon": "🌳",
-      "priceRange": {
-        "min": 8,
-        "max": 15
-      }
+      "icon": "🌳"
     },
     {
       "id": "werkplaats",
       "label": "Werkplaats / atelier",
-      "icon": "🛠️",
-      "priceRange": {
-        "min": 12,
-        "max": 25
-      }
+      "icon": "🛠️"
     },
     {
       "id": "zaal",
       "label": "Zaaltje / feestruimte",
-      "icon": "🎉",
-      "priceRange": {
-        "min": 20,
-        "max": 40
-      }
+      "icon": "🎉"
     },
     {
       "id": "kelder",
       "label": "Kelder / bar",
-      "icon": "🍻",
-      "priceRange": {
-        "min": 10,
-        "max": 20
-      }
+      "icon": "🍻"
     },
     {
       "id": "zolder",
       "label": "Zolder",
-      "icon": "🏠",
-      "priceRange": {
-        "min": 10,
-        "max": 20
-      }
+      "icon": "🏠"
     },
     {
       "id": "garage",
       "label": "Garage / loods",
-      "icon": "🚗",
-      "priceRange": {
-        "min": 20,
-        "max": 40
-      }
+      "icon": "🚗"
     },
     {
       "id": "keuken",
       "label": "Keuken",
-      "icon": "🍳",
-      "priceRange": {
-        "min": 10,
-        "max": 20
-      }
+      "icon": "🍳"
     },
     {
       "id": "bureau",
       "label": "Kantoor / vergaderruimte",
-      "icon": "💼",
-      "priceRange": {
-        "min": 10,
-        "max": 20
-      }
+      "icon": "💼"
     }
   ],
   "occasions": [
@@ -248,7 +212,6 @@
       "active": true,
       "image": null,
       "cleaningFee": 0,
-      "deposit": 50,
       "minHours": 3,
       "openFrom": "09:00",
       "openUntil": "23:59",
@@ -294,7 +257,6 @@
       "active": true,
       "image": null,
       "cleaningFee": 0,
-      "deposit": 0,
       "minHours": 3,
       "openFrom": "10:00",
       "openUntil": "22:00",
@@ -337,7 +299,6 @@
       "active": true,
       "image": null,
       "cleaningFee": 0,
-      "deposit": 100,
       "minHours": 2,
       "openFrom": "08:00",
       "openUntil": "21:00",
@@ -381,7 +342,6 @@
       "active": true,
       "image": null,
       "cleaningFee": 0,
-      "deposit": 0,
       "minHours": 2,
       "openFrom": "09:00",
       "openUntil": "23:59",
@@ -429,7 +389,6 @@
       "active": true,
       "image": null,
       "cleaningFee": 0,
-      "deposit": 0,
       "minHours": 2,
       "openFrom": "09:00",
       "openUntil": "23:00",
@@ -470,7 +429,6 @@
       "active": true,
       "image": null,
       "cleaningFee": 0,
-      "deposit": 100,
       "minHours": 3,
       "openFrom": "09:00",
       "openUntil": "23:59",
@@ -516,7 +474,6 @@
       "active": true,
       "image": null,
       "cleaningFee": 0,
-      "deposit": 0,
       "minHours": 2,
       "openFrom": "14:00",
       "openUntil": "23:30",
@@ -559,7 +516,6 @@
       "active": true,
       "image": null,
       "cleaningFee": 0,
-      "deposit": 0,
       "minHours": 1,
       "openFrom": "17:00",
       "openUntil": "23:00",
@@ -629,7 +585,6 @@
         "hostFee": 4.5,
         "hostPayout": 40.5,
         "platformRevenue": 7.2,
-        "deposit": 50,
         "feeModel": "split"
       },
       "occasion": ""
@@ -661,7 +616,6 @@
         "hostFee": 7.2,
         "hostPayout": 64.8,
         "platformRevenue": 11.52,
-        "deposit": 0,
         "feeModel": "split"
       },
       "occasion": ""
@@ -693,7 +647,6 @@
         "hostFee": 7.2,
         "hostPayout": 64.8,
         "platformRevenue": 11.52,
-        "deposit": 100,
         "feeModel": "split"
       },
       "occasion": ""
@@ -725,7 +678,6 @@
         "hostFee": 12.0,
         "hostPayout": 108.0,
         "platformRevenue": 19.2,
-        "deposit": 100,
         "feeModel": "split"
       },
       "occasion": ""
@@ -757,7 +709,6 @@
         "hostFee": 6.4,
         "hostPayout": 57.6,
         "platformRevenue": 10.24,
-        "deposit": 0,
         "feeModel": "split"
       },
       "occasion": ""
@@ -834,7 +785,7 @@
     {
       "icon": "🔧",
       "title": "Meld schade meteen",
-      "text": "Is er iets kapot of vuil gemaakt, meld het dan voor je vertrekt. Schade of extra schoonmaak kan de verhuurder via de borg aanrekenen."
+      "text": "Is er iets kapot of vuil gemaakt, meld het dan voor je vertrekt. unlocked regelt de schade met de verhuurder, er is geen borg."
     },
     {
       "icon": "✅",

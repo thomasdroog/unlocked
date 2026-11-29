@@ -34,9 +34,9 @@ Andere poort? `PORT=8080 node server.js` (Windows PowerShell: `$env:PORT=8080; n
 ## Wat zit erin
 
 - **Zoeken**: op gemeente of trefwoord, datum en uren (enkel vrije ruimtes), aantal personen, type ruimte, gelegenheid (sport kijken, vereniging, BBQ, ...), max. prijs; sorteren.
-- **Ruimtepagina**: beschrijving, voorzieningen, huisregels, borg, beoordelingen, bezette tijdsloten en een live prijsopbouw.
+- **Ruimtepagina**: beschrijving, voorzieningen, huisregels, beoordelingen, bezette tijdsloten en een live prijsopbouw.
 - **Boeken per uur**: direct boeken of op aanvraag (verhuurder bevestigt/weigert), annuleren, dubbele boekingen worden geweigerd, minimumduur en openingsuren worden gecontroleerd.
-- **Ruimte plaatsen/bewerken**: met foto-upload, prijs per uur, schoonmaakkost, borg en een voorbeeld van wat je verdient.
+- **Ruimte plaatsen/bewerken**: in stappen zoals bij Airbnb, met foto-upload, richtprijs, prijs per uur, schoonmaakkost en een voorbeeld van wat je verdient.
 - **Mijn boekingen**: als huurder en als verhuurder, met uitbetaling per boeking; beoordelingen achterlaten.
 - **Verdienmodel & businessplan** (`#/verdienmodel`, link onderaan): pitchpagina met het verdienmodel, een rekenvoorbeeld per boeking en de kerncijfers van het businessplan 2027–2029.
 - **Beheer** (`#/beheer`, link onderaan): commissiemodel instellen, omzet van het platform, recente boekingen, demo-data herstellen.
@@ -66,7 +66,7 @@ Deze instellingen blijven bewaard als je "Demo-data herstellen" klikt.
 ## Demo voor de pitch (5 minuten)
 
 1. Open unlocked en klik bovenaan op **Ruimte verhuren**. Log in met je eigen naam en een e-mailadres (bv. thomas@demo.be).
-2. Vul de ruimte in: titel, type (bv. tuin), gemeente, oppervlakte. Toon het **prijsadvies** en klik "Neem over" of kies zelf een prijs (bv. € 14). Vink aan wat mag, zet bieden aan en klik op opslaan.
+2. Doorloop de stappen zoals bij Airbnb: soort ruimte (bv. tuin, buitenruimte), gemeente, personen en oppervlakte, voorzieningen, wat mag en niet mag, foto en titel. Bij **Prijs** zie je de richtprijs; klik "Neem over" of kies zelf een prijs (bv. € 14). Bieden staat altijd aan. Klik op "Ruimte publiceren".
 3. Klik rechtsboven op je naam > **Wissel van account** en kies een demo-account (bv. Koen Janssens).
 4. Open je nieuwe ruimte via Zoeken, kies datum en uren, vink **Ik wil een bod doen** aan, bied bv. € 10 en schrijf een berichtje. Klik "Bod uitbrengen".
 5. Wissel terug naar je eigen account > Mijn boekingen > **Als verhuurder**. Je ziet het bod als chat. Klik **Tegenbod**, bv. € 12,50 met een berichtje.
@@ -83,7 +83,7 @@ De prijslogica volgt het businessplan en is erop gericht dat huren betaalbaar bl
 | Model | Gesplitst (vast gekozen): huurder + verhuurder betalen |
 | Servicekost huurder | 10% van de huur, minimum € 2 (beslissing 29 nov 2026) |
 | Commissie verhuurder | 10% |
-| Borg | optioneel: geen, € 25, € 50, € 75 of € 100 (advies: tuin geen, living € 25–50, werkplaats of feestruimte € 50–100). Vastgehouden bij bevestiging, 48 uur na de boeking vrijgegeven. Binnen die 48 uur kan de verhuurder schade of een vuile ruimte melden met foto's; unlocked beslist. Schade boven de borg: collectieve verzekering. Geen schadefonds meer. |
+| Borg | geen. Schade of een vuile ruimte meldt de verhuurder binnen 48 uur met foto's; unlocked vergoedt uit het schadepotje (betaald met de commissie) of via de collectieve verzekering. |
 | Dagprijs | een boeking rekent nooit meer dan 6 uur huur aan |
 | Verenigingsabonnement | € 49 per jaar, dan geen servicekost (demo, zonder betaling) |
 | Btw op servicekost | 0% (zet op 21% als je btw apart wil tonen) |

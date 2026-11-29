@@ -24,10 +24,12 @@ function migrate() {
   // beslissing 29 nov 2026: standaard 10% huurder + 10% verhuurder (eenmalig omzetten, daarna vrij instelbaar)
   if (db.settings && !db.settings.feeRev2) { db.settings.guestFeePct = 10; db.settings.hostFeePct = 10; db.settings.feeRev2 = true; }
   if (db.settings && !db.settings.adviceRev2) { delete db.settings.advice; db.settings.adviceRev2 = true; } // nieuwe richtprijzentabel van de groep
-  if (db.settings && !db.settings.planRev3) { delete db.settings.plan; db.settings.planRev2 = db.settings.planRev3 = true; } // plancijfers herrekend voor 10% + 10%
+  if (db.settings && !db.settings.planRev4) { delete db.settings.plan; db.settings.planRev2 = db.settings.planRev3 = db.settings.planRev4 = true; } // plancijfers herrekend voor 10% + 10%
   const seed = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
   db.settings = { ...DEFAULT_SETTINGS, ...db.settings, feeModel: 'split' };
-  if (db.settings.maxDeposit > 100) db.settings.maxDeposit = 100; // borg max € 100 (businessplan)
+  for (const k of ['maxDeposit', 'depositReleaseHours']) delete db.settings[k]; // borg vervallen (29/11/2026)
+  for (const l of db.listings) delete l.deposit;
+  for (const b of db.bookings) { if (b.price) delete b.price.deposit; delete b.depositStatus; if (b.depositClaim && !b.damageReport) b.damageReport = { ...b.depositClaim, status: 'in behandeling' }; delete b.depositClaim; }
   for (const k of ['protectionFee', 'protectionFeeLow', 'protectionThreshold']) delete db.settings[k]; // keuze: gesplitst, 10% verhuurder + 6% huurder
   for (const t of db.types) delete t.priceRange; // vervangen door de richtprijzentabel
   if (!db.baseRules) db.baseRules = seed.baseRules;
@@ -50,24 +52,14 @@ function hoursBetween(start, end) {
   return ((eh * 60 + em) - (sh * 60 + sm)) / 60;
 }
 // Prijslogica volgens het businessplan (betaalbaar houden):
-// - gast betaalt huur + servicekost (6%, minimum €2); geen schadefonds meer, wel een optionele borg van de verhuurder
+// - gast betaalt huur + servicekost (minimum €2); geen borg: schade gedekt uit de commissie en de verzekering
 // - verhuurder krijgt huur min 10% commissie
 // - dagprijs: een boeking rekent nooit meer dan 6 uur huur aan
 // - verenigingen met een abonnement (€49/jaar) betalen geen servicekost
 const eurTxt = n => '€ ' + Number(n).toFixed(2).replace('.', ',');
 const OFFER_HOURS = 24; // een bod of tegenbod vervalt na 24 uur
-// borg: vastgehouden bij bevestiging, vrijgegeven X uur na het einde van de boeking tenzij de verhuurder schade meldt
+// schade: geen borg meer (beslissing 29/11/2026); schade wordt gedekt uit de commissie (schadepotje) en de collectieve verzekering
 function bookingEnd(b) { return new Date(`${b.date}T${b.end === '23:59' ? '23:59' : b.end}:00`).getTime(); }
-function updateDeposits() {
-  const now = Date.now(); const hrs = db.settings.depositReleaseHours || 48; let changed = false;
-  for (const b of db.bookings) {
-    if (!b.price?.deposit) continue;
-    if (b.status === 'bevestigd' && !b.depositStatus) { b.depositStatus = 'vastgehouden'; changed = true; }
-    if (['geannuleerd', 'geweigerd', 'verlopen'].includes(b.status) && b.depositStatus === 'vastgehouden') { b.depositStatus = 'vrijgegeven'; changed = true; }
-    if (b.depositStatus === 'vastgehouden' && now > bookingEnd(b) + hrs * 3600e3) { b.depositStatus = 'vrijgegeven'; changed = true; }
-  }
-  if (changed) save();
-}
 function expireOffers() {
   const now = Date.now(); let changed = false;
   for (const b of db.bookings) if (['bod', 'tegenbod'].includes(b.status) && b.offers?.length && now - new Date(b.offers[b.offers.length - 1].at).getTime() > OFFER_HOURS * 3600e3) { b.status = 'verlopen'; changed = true; }
@@ -115,8 +107,8 @@ const DEFAULT_PLAN = {
       { name: 'Beveiliging en back-ups', values: [36, 340, 1100] },
       { name: 'Software-abonnementen', values: [105, 560, 1200] },
       { name: 'Betaalprovider (per boeking)', values: [3210, 16380, 52110], variable: true },
-      { name: 'Verificatie hosts (itsme)', values: [300, 700, 1800] },
-      { name: 'AI-chatbot', values: [600, 2400, 6000] },
+      { name: 'Verificatie hosts (itsme)', values: [300, 700, 1800], variable: true },
+      { name: 'AI-chatbot', values: [600, 2400, 6000], variable: true },
     ] },
     { key: 'fraude', name: 'Fraude en terugboekingen', items: [
       { name: 'Fraude en terugboekingen (per boeking)', values: [490, 2520, 8100], variable: true },
@@ -185,7 +177,7 @@ function cleanAdvice(b, old) {
   return out;
 }
 const DEFAULT_SETTINGS = { feeModel: 'split', guestFeePct: 10, guestFeeMin: 2, hostFeePct: 10, hostOnlyFeePct: 15, vatOnFeesPct: 0,
-  maxDeposit: 100, depositReleaseHours: 48, plan: DEFAULT_PLAN, advice: DEFAULT_ADVICE, maxBilledHours: 6, clubPrice: 49, currency: 'EUR' };
+  damageReportHours: 48, plan: DEFAULT_PLAN, advice: DEFAULT_ADVICE, maxBilledHours: 6, clubPrice: 49, currency: 'EUR' };
 function hasClub(user) { return !!(user && user.clubUntil && user.clubUntil >= new Date().toISOString().slice(0, 10)); }
 function quote(listing, hours, guests, user, rate) {
   const s = db.settings;
@@ -204,12 +196,12 @@ function quote(listing, hours, guests, user, rate) {
     hostFee = round2(subtotal * s.hostFeePct / 100);
   }
   const vatOnFees = round2((guestFee) * (s.vatOnFeesPct || 0) / 100);
-  const protection = 0; // schadefonds vervallen (beslissing 29/11/2026): borg in de plaats
+  const protection = 0; // geen aparte bijdrage: schade wordt gedekt uit de commissie
   const guestTotal = round2(subtotal + guestFee + vatOnFees + protection);
   const hostPayout = round2(subtotal - hostFee);
   const platformRevenue = round2(guestFee + hostFee + protection);
   return { hours, billedHours, pricePerHour, askingPricePerHour: listing.pricePerHour, guests, base, cleaning, subtotal, guestFee, club, vatOnFees, protection,
-    guestTotal, hostFee, hostPayout, platformRevenue, deposit: listing.deposit || 0, feeModel: s.feeModel };
+    guestTotal, hostFee, hostPayout, platformRevenue, feeModel: s.feeModel };
 }
 migrate();
 
@@ -257,7 +249,7 @@ function currentUser(req) {
 async function api(req, res, url) {
   const m = req.method; const p = url.pathname; const q = url.searchParams;
   const me = currentUser(req);
-  expireOffers(); updateDeposits();
+  expireOffers();
   let mt;
 
   if (p === '/api/meta' && m === 'GET')
@@ -422,18 +414,20 @@ async function api(req, res, url) {
     save(); return send(res, 200, bk);
   }
 
-  // borg: schade melden binnen de termijn na de boeking
+  // schade melden: geen borg, unlocked betaalt uit het schadepotje (commissie) of via de collectieve verzekering
   if ((mt = p.match(/^\/api\/bookings\/([\w-]+)\/schade$/)) && m === 'POST') {
     const bk = db.bookings.find(x => x.id === mt[1]);
     if (!bk) return send(res, 404, { error: 'Boeking niet gevonden.' });
     if (!me || me.id !== bk.hostId) return send(res, 403, { error: 'Alleen de verhuurder kan schade melden.' });
-    if (bk.depositStatus !== 'vastgehouden') return send(res, 400, { error: 'Er is geen borg meer vastgehouden voor deze boeking.' });
+    if (bk.status !== 'bevestigd') return send(res, 400, { error: 'Schade melden kan enkel bij een bevestigde boeking.' });
+    if (bk.damageReport) return send(res, 400, { error: 'Voor deze boeking is al schade gemeld.' });
     if (Date.now() < new Date(bk.date + 'T00:00:00').getTime()) return send(res, 400, { error: 'Schade melden kan pas vanaf de dag van de boeking.' });
+    if (Date.now() > bookingEnd(bk) + (db.settings.damageReportHours || 48) * 3600e3) return send(res, 400, { error: `Schade melden kan tot ${db.settings.damageReportHours || 48} uur na de boeking.` });
     const b = await body(req); const amount = round2(Number(b.amount) || 0); const reason = String(b.reason || '').trim().slice(0, 500);
-    const photos = (Array.isArray(b.photos) ? b.photos : []).filter(x => typeof x === 'string' && x.startsWith('/uploads/')).slice(0, 6);
-    if (!(amount > 0 && amount <= bk.price.deposit)) return send(res, 400, { error: `Kies een bedrag tussen 0 en ${bk.price.deposit} euro.` });
+    const photos = (Array.isArray(b.photos) ? b.photos : []).filter(x => typeof x === 'string' && (x.startsWith('/uploads/') || x.startsWith('data:image/'))).slice(0, 6);
+    if (!(amount > 0)) return send(res, 400, { error: 'Geef een geschatte kost op.' });
     if (!reason) return send(res, 400, { error: 'Beschrijf kort de schade of wat er niet proper was.' });
-    bk.depositStatus = 'schade gemeld'; bk.depositClaim = { amount, reason, photos, at: new Date().toISOString() };
+    bk.damageReport = { amount, reason, photos, status: 'in behandeling', at: new Date().toISOString() };
     save(); return send(res, 200, bk);
   }
 
@@ -465,7 +459,7 @@ async function api(req, res, url) {
   if (p === '/api/admin/settings' && m === 'PUT') {
     const b = await body(req);
     const s = db.settings;
-    for (const k of ['guestFeePct', 'guestFeeMin', 'hostFeePct', 'vatOnFeesPct', 'maxDeposit', 'depositReleaseHours', 'maxBilledHours', 'clubPrice']) if (b[k] !== undefined) s[k] = Math.max(0, Number(b[k]) || 0);
+    for (const k of ['guestFeePct', 'guestFeeMin', 'hostFeePct', 'vatOnFeesPct', 'damageReportHours', 'maxBilledHours', 'clubPrice']) if (b[k] !== undefined) s[k] = Math.max(0, Number(b[k]) || 0);
     if (b.plan) s.plan = cleanPlan(b.plan, s.plan);
     if (b.advice) s.advice = cleanAdvice(b.advice, s.advice);
     if (b.resetPlan) s.plan = JSON.parse(JSON.stringify(DEFAULT_PLAN));
@@ -503,7 +497,7 @@ function cleanListing(b) {
   return {
     title: str(b.title, 90), type: b.type, spaceKind: SPACE_KINDS.some(k => k.key === b.spaceKind) ? b.spaceKind : guessKind(b), city: str(b.city, 60), area: str(b.area, 60), description: str(b.description, 3000),
     rules: str(b.rules, 1500), pricePerHour: round2(Number(b.pricePerHour)), cleaningFee: round2(Math.max(0, Number(b.cleaningFee) || 0)),
-    deposit: [0, 25, 50, 75, 100].filter(x => x <= (db.settings.maxDeposit || 100)).includes(Number(b.deposit)) ? Number(b.deposit) : 0, capacity: Math.round(Number(b.capacity)), sizeM2: Math.round(Number(b.sizeM2) || 0) || null,
+    capacity: Math.round(Number(b.capacity)), sizeM2: Math.round(Number(b.sizeM2) || 0) || null,
     minHours: Math.max(1, Math.round(Number(b.minHours) || 1)), openFrom: b.openFrom || '08:00', openUntil: b.openUntil || '23:00',
     instantBook: !!b.instantBook, acceptsOffers: b.acceptsOffers !== false && b.acceptsOffers !== '',
     minOfferPct: [50, 60, 70, 80, 90].includes(Number(b.minOfferPct)) ? Number(b.minOfferPct) : 70, amenities: (b.amenities || []).filter(a => db.amenities.some(x => x.id === a)),

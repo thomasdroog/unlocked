@@ -4,6 +4,7 @@
     "guestFeePct": 10,
     "feeRev2": true,
     "planRev2": true,
+    "adviceRev2": true,
     "guestFeeMin": 2,
     "hostFeePct": 10,
     "hostOnlyFeePct": 15,

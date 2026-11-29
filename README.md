@@ -51,7 +51,7 @@ Inloggen is een demo-login zonder wachtwoord (naam + e-mail). Er zijn vier demo-
 
 ## Prijsadvies en afbieden
 
-- **Prijsadvies** bij het plaatsen van een ruimte: basisprijs per type en oppervlakte (bv. tuin tot 100 m² € 8, 100–300 m² € 11, 300–500 m² € 13, groter € 15 per uur), plus voorzieningen (verwarmd, keuken, overkapping +€ 2/uur, toilet +€ 1/uur; beamer, geluid, tafels en stoelen +€ 5 per boeking, parking +€ 3 per boeking). Per gebruik: feest +20%, fotoshoot +50%, vaste wekelijkse boeking −15%. De verhuurder kiest zelf de prijs; "Neem over" vult het advies in. Dezelfde tabel staat in het businessplan.
+- **Richtprijzen** (tabel van de groep, instelbaar in Beheer): prijs per uur volgens oppervlakte (0–30, 30–60, 60–90, 90–120, 120–150, 150–300, 300+ m²) en soort ruimte (buiten, binnen onverwarmd, binnen verwarmd, binnen verwarmd + bemeubeld). Bv. een living van 45 m² (verwarmd + bemeubeld) ± € 15 per uur, een tuin van 75 m² ± € 10. Extra's per boeking: beamer, geluid, tafels en stoelen +€ 5, parking +€ 3. Per gebruik: feest +20%, fotoshoot +50%, vaste wekelijkse boeking −15%. De verhuurder kiest zelf of hij iets meer of minder vraagt; "Neem over" vult de richtprijs in.
 - **Afbieden zoals bij Vinted**: de verhuurder kiest of bieden mag en het laagste bod (standaard 70% van de prijs). De huurder doet een bod, de verhuurder aanvaardt, weigert of doet een tegenbod. De huurder aanvaardt het tegenbod, weigert het of doet een nieuw bod, en zo verder tot er een akkoord is. Elk bod kan een berichtje bevatten; het hele prijsgesprek staat als chat bij de boeking. Een bod vervalt na 24 uur. De commissie wordt berekend op de afgesproken prijs.
 
 ## Beheer: alles zelf instellen
@@ -88,14 +88,14 @@ De prijslogica volgt het businessplan en is erop gericht dat huren betaalbaar bl
 | Verenigingsabonnement | € 49 per jaar, dan geen servicekost (demo, zonder betaling) |
 | Btw op servicekost | 0% (zet op 21% als je btw apart wil tonen) |
 
-Richtprijzen per uur (getoond bij elke ruimte, met een waarschuwing als een verhuurder er boven gaat):
+Voorbeelden met de richtprijzen en 10% + 10% commissie:
 
-| Ruimte | Richtprijs | Voorbeeld | Huurder betaalt | Verhuurder krijgt |
+| Voorbeeld | Huur | Huurder betaalt | Verhuurder krijgt | unlocked |
 |---|---|---|---|---|
-| Tuin | € 8 tot € 15 | 3 uur × € 12 | € 39,60 | € 32,40 |
-| Living, kelder, zolder, keuken, kantoor | € 10 tot € 20 | 4 uur × € 16 | € 70,40 | € 57,60 |
-| Werkplaats of atelier | € 12 tot € 25 | 4 uur × € 18 | € 79,20 | € 64,80 |
-| Garage, loods, zaaltje | € 20 tot € 40 | 5 uur × € 25 | € 137,50 | € 112,50 |
+| Tuin, 75 m², buiten | 3 uur × € 10 | € 33,00 | € 27,00 | € 6,00 |
+| Living, 45 m², verwarmd + bemeubeld | 4 uur × € 15 | € 66,00 | € 54,00 | € 12,00 |
+| Werkplaats, 75 m², onverwarmd | 4 uur × € 13 | € 57,20 | € 46,80 | € 10,40 |
+| Zaaltje, 110 m², verwarmd | 5 uur × € 20 | € 110,00 | € 90,00 | € 20,00 |
 
 De prijs wordt bij het boeken vastgelegd, dus wijzigingen gelden enkel voor nieuwe boekingen. Had je de site al eerder gestart? Klik dan in Beheer op "Demo-data herstellen" om de voorbeeldruimtes met de nieuwe prijzen te laden.
 

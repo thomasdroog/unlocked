@@ -11,8 +11,12 @@ const today = () => new Date().toISOString().slice(0, 10);
 const initials = n => (n || '?').split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
 const typeOf = id => state.meta.types.find(t => t.id === id) || { label: id, icon: '📍' };
 const label = (list, id) => (state.meta[list].find(x => x.id === id) || {}).label || id;
-const rangeOf = id => typeOf(id).priceRange;
-const rangeText = id => { const r = rangeOf(id); return r ? `${eur(r.min).replace(',00', '')} tot ${eur(r.max).replace(',00', '')} per uur` : ''; };
+const kindOf = k => (state.meta.spaceKinds || []).find(x => x.key === k) || { key: k, label: k };
+const guessKind = (type, amenities = []) => type === 'tuin' ? 'buiten' : ['living', 'bureau'].includes(type) ? 'bemeubeld' : (amenities.includes('verwarming') || ['kelder', 'keuken', 'zaal'].includes(type)) ? 'verwarmd' : 'onverwarmd';
+// richtprijs per uur uit de tabel (oppervlakte × soort ruimte)
+const sizeRow = (A, size) => { const i = A.sizes.findIndex(x => size <= x); return i < 0 ? A.sizes.length : i; };
+const sizeLabel = (A, i) => i === 0 ? `0–${A.sizes[0]} m²` : i < A.sizes.length ? `${A.sizes[i - 1]}–${A.sizes[i]} m²` : `${A.sizes[A.sizes.length - 1]} m² +`;
+const adviceFor = (kind, size) => { const A = state.meta.settings.advice; return A.prices[kind]?.[sizeRow(A, Number(size) || 0)] ?? 0; };
 // zelfde regels als quote() in server.js, voor voorbeelden en simulaties
 function calcFees(s, base, cleaning = 0, club = false) {
   const sub = base + cleaning; const split = s.feeModel === 'split';
@@ -22,20 +26,25 @@ function calcFees(s, base, cleaning = 0, club = false) {
   const prot = 0; // geen schadefonds meer, wel een optionele borg
   return { sub, gf, vat, hf, prot, guestTotal: sub + gf + vat + prot, hostPayout: sub - hf, platform: gf + hf + prot };
 }
-// prijsadvies (zelfde tabel als het businessplan): basis per type en oppervlakte + voorzieningen
-function priceAdvice(type, sizeM2, amenities = []) {
+// prijsadvies: richtprijs uit de tabel + extra's per boeking
+function priceAdvice(kind, sizeM2, amenities = []) {
   const A = state.meta.settings.advice;
-  const g = Object.values(A.groups).find(x => x.types.includes(type)) || A.groups.living;
   const size = Number(sizeM2) || 0;
-  const tier = size ? g.tiers.find(t => t.upTo === null || size <= t.upTo) : g.tiers[Math.floor((g.tiers.length - 1) / 2)];
-  const lines = [`${typeOf(type).label}${size ? `, ${size} m²` : ' (vul de oppervlakte in voor een preciezer advies)'}: <b>${eur(tier.price)}</b> per uur`];
-  let hourly = tier.price, perBooking = 0;
-  for (const a of amenities) {
-    if (A.perHour[a]) { hourly += A.perHour[a]; lines.push(`${label('amenities', a)}: +${eur(A.perHour[a])} per uur`); }
-    if (A.perBooking[a]) { perBooking += A.perBooking[a]; lines.push(`${label('amenities', a)}: +${eur(A.perBooking[a])} per boeking`); }
-  }
+  const row = size ? sizeRow(A, size) : 1;
+  const hourly = A.prices[kind]?.[row] ?? 0;
+  const lines = [`${kindOf(kind).label}, ${size ? `${size} m² (rij ${sizeLabel(A, row)})` : `${sizeLabel(A, row)} (vul de oppervlakte in voor een preciezer advies)`}: <b>± ${eur(hourly)}</b> per uur`];
+  let perBooking = 0;
+  for (const a of amenities) if (A.perBooking[a]) { perBooking += A.perBooking[a]; lines.push(`${label('amenities', a)}: +${eur(A.perBooking[a])} per boeking`); }
   return { hourly, perBooking, lines, functions: A.functions };
 }
+// de richtprijzentabel zelf, voor de pitchpagina en "Hoe werkt het"
+function adviceTable() {
+  const A = state.meta.settings.advice; const K = state.meta.spaceKinds;
+  return `<div class="tablewrap"><table class="list money advtable"><tr><th>Oppervlakte</th>${K.map(k => `<th>${esc(k.label)}</th>`).join('')}</tr>
+    ${[...A.sizes, null].map((_, i) => `<tr><td>${sizeLabel(A, i)}</td>${K.map(k => `<td>± ${eur(A.prices[k.key][i]).replace(',00', '')}</td>`).join('')}</tr>`).join('')}</table></div>`;
+}
+// voorbeelden van een boeking, berekend uit de tabel
+const PRICE_EXAMPLES = [['tuin', 'buiten', 75, 3], ['living', 'bemeubeld', 45, 4], ['werkplaats', 'onverwarmd', 75, 4], ['zaal', 'verwarmd', 110, 5]];
 const pctTxt = p => (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p) + '%';
 const depositText = (d, s) => `Borg van ${eur(d)}: wordt bij de boeking vastgehouden op je kaart (niet afgeschreven) en ${s.depositReleaseHours || 48} uur na afloop vrijgegeven, tenzij de verhuurder schade of een vuile ruimte meldt.`;
 const restrictionOf = id => (state.meta.restrictions || []).find(x => x.id === id) || { label: id, icon: '⛔' };
@@ -187,7 +196,7 @@ async function pageListing(id) {
     </div>
     <aside class="bookbox">
       <div class="row"><span><b style="font-size:1.4rem">${eur(l.pricePerHour)}</b> / uur</span>${l.cleaningFee ? `<span class="meta">+ ${eur(l.cleaningFee)} schoonmaak</span>` : ''}</div>
-      ${rangeOf(l.type) ? `<p class="note" style="margin:4px 0 0">${(() => { const a = priceAdvice(l.type, l.sizeM2, l.amenities); return `${l.pricePerHour <= a.hourly * 1.2 ? '✓ In lijn met' : 'Hoger dan'} het prijsadvies van unlocked voor deze ruimte: ${eur(a.hourly)} per uur.`; })()} Een hele dag kost nooit meer dan ${state.meta.settings.maxBilledHours} uur huur.</p>` : ''}
+      ${l.spaceKind ? `<p class="note" style="margin:4px 0 0">${(() => { const a = priceAdvice(l.spaceKind, l.sizeM2, []); return `${l.pricePerHour < a.hourly * 0.8 ? '✓ Onder' : l.pricePerHour <= a.hourly * 1.2 ? '✓ In lijn met' : 'Hoger dan'} de richtprijs van unlocked voor deze ruimte: ± ${eur(a.hourly)} per uur.`; })()} Een hele dag kost nooit meer dan ${state.meta.settings.maxBilledHours} uur huur.</p>` : ''}
       ${!own && l.acceptsOffers !== false ? `<p class="note" style="margin:4px 0 0">💬 Te duur? Je kan een bod doen vanaf ${eur(Math.ceil(l.pricePerHour * (l.minOfferPct || 70) / 50) / 2)} per uur.</p>` : ''}
       ${own ? `<p class="note">Dit is je eigen ruimte.</p><a class="btn block secondary" href="#/bewerk/${l.id}">Ruimte bewerken</a>` : `
       <form id="bookForm" style="margin-top:14px">
@@ -268,6 +277,7 @@ async function pageListingForm(editId) {
       <label class="field"><span>Titel</span><input name="title" maxlength="90" required value="${esc(l.title)}" placeholder="bv. Gezellige kelderbar met groot scherm"></label>
       <div class="three">
         <label class="field"><span>Type ruimte</span><select name="type">${m.types.map(t => `<option value="${t.id}" ${l.type === t.id ? 'selected' : ''}>${t.icon} ${t.label}</option>`).join('')}</select></label>
+        <label class="field"><span>Soort ruimte (voor de richtprijs)</span><select name="spaceKind">${m.spaceKinds.map(k => `<option value="${k.key}" ${(l.spaceKind || guessKind(l.type, l.amenities)) === k.key ? 'selected' : ''}>${esc(k.label)}</option>`).join('')}</select></label>
         <label class="field"><span>Gemeente</span><input name="city" required value="${esc(l.city)}" placeholder="bv. Gent"></label>
         <label class="field"><span>Wijk / deelgemeente</span><input name="area" value="${esc(l.area)}"></label>
       </div>
@@ -313,21 +323,22 @@ async function pageListingForm(editId) {
   </form>`;
   const f = $app.querySelector('#lf');
   const earn = () => {
-    const adv = priceAdvice(f.type.value, f.sizeM2.value, new FormData(f).getAll('amenities'));
+    const adv = priceAdvice(f.spaceKind.value, f.sizeM2.value, new FormData(f).getAll('amenities'));
     f.querySelector('#advice').innerHTML = `<div class="row"><b>💡 Prijsadvies: ${eur(adv.hourly)} per uur${adv.perBooking ? ` + ${eur(adv.perBooking)} per boeking` : ''}</b><button type="button" class="btn small secondary" id="useAdvice">Neem over</button></div>
       <ul>${adv.lines.map(x => `<li>${x}</li>`).join('')}</ul>
-      <div class="meta">Per gebruik: vergadering, vereniging, workshop, sport kijken of spelavond ${eur(adv.hourly)} · feest ${pctTxt(adv.functions.feest)} (${eur(adv.hourly * (1 + adv.functions.feest / 100))}) · fotoshoot of commercieel ${pctTxt(adv.functions.fotoshoot)} (${eur(adv.hourly * (1 + adv.functions.fotoshoot / 100))}) · vaste wekelijkse boeking ${pctTxt(adv.functions.wekelijks)} (${eur(adv.hourly * (1 + adv.functions.wekelijks / 100))}). Je kiest zelf je prijs; dit is enkel een richtlijn.</div>`;
+      <div class="meta">Dit is een richtprijs: je kiest zelf of je iets meer of minder vraagt. Per gebruik: vergadering, vereniging, workshop, sport kijken of spelavond ${eur(adv.hourly)} · feest ${pctTxt(adv.functions.feest)} (${eur(adv.hourly * (1 + adv.functions.feest / 100))}) · fotoshoot of commercieel ${pctTxt(adv.functions.fotoshoot)} (${eur(adv.hourly * (1 + adv.functions.fotoshoot / 100))}) · vaste wekelijkse boeking ${pctTxt(adv.functions.wekelijks)} (${eur(adv.hourly * (1 + adv.functions.wekelijks / 100))}).</div>`;
     f.querySelector('#useAdvice').onclick = () => { f.pricePerHour.value = adv.hourly; f.cleaningFee.value = adv.perBooking; earn(); };
     const p = Number(f.pricePerHour.value) || 0, c = Number(f.cleaningFee.value) || 0;
     const pct = s.feeModel === 'host_only' ? s.hostOnlyFeePct : s.hostFeePct;
-    const r = rangeOf(f.type.value), x = calcFees(s, p * 3, c);
-    const ceiling = Math.max(r ? r.max : 0, adv.hourly) * 1.2;
+    const x = calcFees(s, p * 3, c);
+    const ceiling = adv.hourly * 1.3;
     f.querySelector('#hint').innerHTML = p > ceiling
-      ? `<span style="color:var(--danger)">⚠️ Dat is ruim boven het prijsadvies (${eur(adv.hourly)} per uur). Je mag je prijs zelf kiezen, maar te dure ruimtes worden minder geboekt. Huurders kunnen wel nog een bod doen.</span>`
-      : r ? `Basisrichtprijs voor ${esc(typeOf(f.type.value).label.toLowerCase())}: ${rangeText(f.type.value)}, voorzieningen komen erbovenop.` : '';
+      ? `<span style="color:var(--danger)">⚠️ Dat is ruim boven de richtprijs (± ${eur(adv.hourly)} per uur). Dat mag, maar te dure ruimtes worden minder geboekt. Huurders kunnen wel nog een bod doen.</span>`
+      : p && p > adv.hourly ? `Iets boven de richtprijs (± ${eur(adv.hourly)} per uur). Prima als je ruimte extra's heeft.` : '';
     f.querySelector('#earn').innerHTML = p ? `Voorbeeld: een boeking van 3 uur kost de huurder <b>${eur(x.guestTotal)}</b> in totaal en levert jou <b>${eur(x.hostPayout)}</b> op (na ${pct}% commissie).` : 'Vul een prijs in om te zien wat je verdient.';
   };
   f.oninput = earn; earn();
+  f.type.addEventListener('change', () => { f.spaceKind.value = guessKind(f.type.value, new FormData(f).getAll('amenities')); earn(); });
   f.querySelector('#photo').onchange = e => {
     const file = e.target.files[0]; if (!file) return;
     if (file.size > 5e6) return toast('Foto is te groot (max 5 MB).', true);
@@ -485,19 +496,18 @@ async function pageAdmin() {
       <button class="btn">Opslaan</button>
     </form></div>
   <div class="panel"><h2>Richtprijzen</h2>
-    <p class="note">Het prijsadvies dat verhuurders zien bij het plaatsen van een ruimte. Basisprijs per uur volgens de oppervlakte, plus toeslagen voor voorzieningen.</p>
+    <p class="note">De richtprijs per uur die verhuurders zien bij het plaatsen van een ruimte, volgens oppervlakte en soort ruimte. Verhuurders kiezen zelf of ze iets meer of minder vragen. Je kan ook de grenzen van de oppervlakte aanpassen.</p>
     <form id="af">
-      <div class="advgrid">${Object.entries(s.advice.groups).map(([gk, g]) => `<div class="advgroup"><b>${esc(g.label)}</b>
-        ${g.tiers.map((t, i) => `<div class="tier"><span>${t.upTo === null ? `groter dan ${g.tiers[i - 1]?.upTo ?? 0} m²` : `tot <input type="number" min="1" data-g="${gk}" data-i="${i}" data-f="upTo" value="${t.upTo}"> m²`}</span><span>€ <input type="number" step="0.5" min="0" data-g="${gk}" data-i="${i}" data-f="price" value="${t.price}"> /u</span></div>`).join('')}
-      </div>`).join('')}</div>
+      <div class="tablewrap"><table class="list advedit"><tr><th>Oppervlakte tot (m²)</th>${state.meta.spaceKinds.map(k => `<th>${esc(k.label)}</th>`).join('')}</tr>
+      ${[...s.advice.sizes, null].map((sz, i) => `<tr><td>${sz === null ? `groter dan ${s.advice.sizes[i - 1]} m²` : `<input type="number" min="1" data-size="${i}" value="${sz}">`}</td>${state.meta.spaceKinds.map(k => `<td>€ <input type="number" step="0.5" min="0" data-kind="${k.key}" data-i="${i}" value="${s.advice.prices[k.key][i]}"></td>`).join('')}</tr>`).join('')}
+      </table></div>
       <div class="three" style="margin-top:12px">
-        ${Object.entries(s.advice.perHour).map(([a, v]) => `<label class="field"><span>${esc(label('amenities', a))} (+€ per uur)</span><input type="number" step="0.5" data-k="perHour" data-a="${a}" value="${v}"></label>`).join('')}
         ${Object.entries(s.advice.perBooking).map(([a, v]) => `<label class="field"><span>${esc(label('amenities', a))} (+€ per boeking)</span><input type="number" step="0.5" data-k="perBooking" data-a="${a}" value="${v}"></label>`).join('')}
         <label class="field"><span>Feest (%)</span><input type="number" step="1" data-k="functions" data-a="feest" value="${s.advice.functions.feest}"></label>
         <label class="field"><span>Fotoshoot / commercieel (%)</span><input type="number" step="1" data-k="functions" data-a="fotoshoot" value="${s.advice.functions.fotoshoot}"></label>
         <label class="field"><span>Vaste wekelijkse boeking (%)</span><input type="number" step="1" data-k="functions" data-a="wekelijks" value="${s.advice.functions.wekelijks}"></label>
       </div>
-      <div class="row"><button class="btn">Richtprijzen opslaan</button><button type="button" class="btn small secondary" id="resetAdvice">Terug naar businessplan</button></div>
+      <div class="row"><button class="btn">Richtprijzen opslaan</button><button type="button" class="btn small secondary" id="resetAdvice">Terug naar de tabel van de groep</button></div>
     </form></div>
   <div class="panel"><h2>Businessplan: groei en kosten</h2>
     <p class="note">Pas de cijfers aan en de pagina <a href="#/verdienmodel">Verdienmodel & businessplan</a> rekent alles opnieuw uit, met de commissie van hierboven.</p>
@@ -522,7 +532,8 @@ async function pageAdmin() {
   f.oninput = sim; sim();
   const af = $app.querySelector('#af'), pf = $app.querySelector('#pf');
   const readAdvice = () => { const a = JSON.parse(JSON.stringify(state.meta.settings.advice));
-    af.querySelectorAll('[data-g]').forEach(x => { a.groups[x.dataset.g].tiers[x.dataset.i][x.dataset.f] = Number(x.value); });
+    af.querySelectorAll('[data-size]').forEach(x => { a.sizes[x.dataset.size] = Number(x.value); });
+    af.querySelectorAll('[data-kind]').forEach(x => { a.prices[x.dataset.kind][x.dataset.i] = Number(x.value); });
     af.querySelectorAll('[data-k]').forEach(x => { a[x.dataset.k][x.dataset.a] = Number(x.value); }); return a; };
   const readPlan = () => { const p = JSON.parse(JSON.stringify(state.meta.settings.plan));
     pf.querySelectorAll('[data-p]').forEach(x => { p[x.dataset.p][x.dataset.i] = Number(x.value) || 0; });
@@ -557,8 +568,10 @@ function pageHow() {
   <div class="step"><div class="n">3</div><h3>Verdien bij</h3><p>Je krijgt de huurprijs min een kleine commissie uitbetaald.</p></div></div>
   <div class="panel" style="margin-top:28px"><h2>Basisregels</h2><p>Bij elke boeking gaat de huurder akkoord met deze regels. Daarnaast kiest elke verhuurder zelf wat er wel en niet mag in de ruimte, zoals geen vrijgezellenfeesten of een minimumleeftijd.</p>${baseRulesHtml()}</div>
   <div class="panel" style="margin-top:20px"><h2>Wat kost het?</h2><p>${fees} Een ruimte plaatsen is gratis.</p>
-  <table class="list" style="margin:10px 0"><tr><th>Ruimte</th><th>Richtprijs</th><th>Voorbeeld</th><th>Huurder betaalt</th><th>Verhuurder krijgt</th></tr>
-  ${[['tuin', 3, 12], ['living', 4, 16], ['werkplaats', 4, 18], ['garage', 5, 25]].map(([t, h, p]) => { const x = calcFees(s, h * p); return `<tr><td>${typeOf(t).icon} ${esc(typeOf(t).label)}</td><td>${rangeText(t)}</td><td>${h} uur × ${eur(p)}</td><td>${eur(x.guestTotal)}</td><td>${eur(x.hostPayout)}</td></tr>`; }).join('')}</table>
+  <h3>Richtprijzen per uur</h3>${adviceTable()}
+  <p class="note">Een richtprijs: de verhuurder kiest zelf of hij iets meer of minder vraagt.</p>
+  <table class="list" style="margin:10px 0"><tr><th>Voorbeeld</th><th>Huur</th><th>Huurder betaalt</th><th>Verhuurder krijgt</th></tr>
+  ${PRICE_EXAMPLES.map(([t, k, m2, h]) => { const p = adviceFor(k, m2); const x = calcFees(s, h * p); return `<tr><td>${typeOf(t).icon} ${esc(typeOf(t).label)}, ${m2} m²</td><td>${h} uur × ${eur(p)}</td><td>${eur(x.guestTotal)}</td><td>${eur(x.hostPayout)}</td></tr>`; }).join('')}</table>
   <p class="note">Een hele dag kost nooit meer dan ${s.maxBilledHours} uur huur. Verenigingen met een <a href="#/vereniging">abonnement van ${eur(s.clubPrice).replace(',00', '')} per jaar</a> betalen geen servicekosten.</p>
   <p class="note">Verhuurders kunnen een borg vragen van maximaal ${eur(s.maxDeposit || 150).replace(',00', '')}. Die wordt vastgehouden en ${s.depositReleaseHours || 48} uur na de boeking vrijgegeven, tenzij er schade is of de ruimte niet proper werd achtergelaten.</p></div>`;
 }

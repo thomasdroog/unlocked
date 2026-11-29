@@ -23,17 +23,17 @@ let db = loadDb();
 function migrate() {
   // beslissing 29 nov 2026: standaard 10% huurder + 10% verhuurder (eenmalig omzetten, daarna vrij instelbaar)
   if (db.settings && !db.settings.feeRev2) { db.settings.guestFeePct = 10; db.settings.hostFeePct = 10; db.settings.feeRev2 = true; }
+  if (db.settings && !db.settings.adviceRev2) { delete db.settings.advice; db.settings.adviceRev2 = true; } // nieuwe richtprijzentabel van de groep
   if (db.settings && !db.settings.planRev2) { delete db.settings.plan; db.settings.planRev2 = true; } // plancijfers herrekend voor 10% + 10%
   const seed = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
   db.settings = { ...DEFAULT_SETTINGS, ...db.settings, feeModel: 'split' };
   if (db.settings.maxDeposit > 100) db.settings.maxDeposit = 100; // borg max € 100 (businessplan)
-  syncPriceRanges();
   for (const k of ['protectionFee', 'protectionFeeLow', 'protectionThreshold']) delete db.settings[k]; // keuze: gesplitst, 10% verhuurder + 6% huurder
-  for (const t of db.types) { const st = seed.types.find(x => x.id === t.id); if (st) t.priceRange = st.priceRange; } // richtprijzen volgen altijd de seed
+  for (const t of db.types) delete t.priceRange; // vervangen door de richtprijzentabel
   if (!db.baseRules) db.baseRules = seed.baseRules;
   if (!db.restrictions) db.restrictions = seed.restrictions;
   for (const o of seed.occasions) if (!db.occasions.some(x => x.id === o.id)) db.occasions.push(o);
-  for (const l of db.listings) { if (!l.restrictions) l.restrictions = []; if (!l.minAge) l.minAge = 18; if (l.quietFrom === undefined) l.quietFrom = null; if (l.acceptsOffers === undefined) l.acceptsOffers = true; if (!l.minOfferPct) l.minOfferPct = 70; }
+  for (const l of db.listings) { if (!l.restrictions) l.restrictions = []; if (!l.minAge) l.minAge = 18; if (l.quietFrom === undefined) l.quietFrom = null; if (l.acceptsOffers === undefined) l.acceptsOffers = true; if (!l.minOfferPct) l.minOfferPct = 70; if (!SPACE_KINDS.some(k => k.key === l.spaceKind)) l.spaceKind = guessKind(l); }
 }
 function save() {
   const tmp = DB_FILE + '.tmp';
@@ -88,23 +88,31 @@ const DEFAULT_PLAN = {
   ],
   taxLow: 20, taxHigh: 25, taxThreshold: 100000,
 };
-// prijsadvies (instelbaar in Beheer): basis per groep en oppervlakte (upTo null = groter), voorzieningen, gebruik
+// richtprijzen (tabel van de groep, instelbaar in Beheer): prijs per uur volgens oppervlakte en soort ruimte
+// sizes = bovengrenzen in m² (laatste rij is "groter dan"), prices[soort][rij]
+const SPACE_KINDS = [
+  { key: 'buiten', label: 'Buitenruimte' },
+  { key: 'onverwarmd', label: 'Binnenruimte (onverwarmd)' },
+  { key: 'verwarmd', label: 'Binnenruimte verwarmd' },
+  { key: 'bemeubeld', label: 'Binnenruimte verwarmd + bemeubeld' },
+];
 const DEFAULT_ADVICE = {
-  groups: {
-    tuin: { label: 'Tuin', types: ['tuin'], tiers: [{ upTo: 100, price: 8 }, { upTo: 300, price: 11 }, { upTo: 500, price: 13 }, { upTo: null, price: 15 }] },
-    living: { label: 'Living, kelder, zolder, keuken, kantoor', types: ['living', 'kelder', 'zolder', 'keuken', 'bureau'], tiers: [{ upTo: 30, price: 10 }, { upTo: 50, price: 14 }, { upTo: null, price: 18 }] },
-    werkplaats: { label: 'Werkplaats of atelier', types: ['werkplaats'], tiers: [{ upTo: 30, price: 12 }, { upTo: 80, price: 17 }, { upTo: null, price: 22 }] },
-    garage: { label: 'Garage, loods, zaaltje', types: ['garage', 'zaal'], tiers: [{ upTo: 50, price: 20 }, { upTo: 150, price: 28 }, { upTo: null, price: 35 }] },
+  sizes: [30, 60, 90, 120, 150, 300],
+  prices: {
+    buiten: [5, 8, 10, 12, 15, 20, 25],
+    onverwarmd: [6, 10, 13, 16, 20, 25, 35],
+    verwarmd: [8, 12, 16, 20, 25, 32, 45],
+    bemeubeld: [10, 15, 20, 25, 30, 40, 55],
   },
-  perHour: { verwarming: 2, keuken: 2, overdekt: 2, wc: 1 },
   perBooking: { tv: 5, muziek: 5, stoelen: 5, parking: 3 },
   functions: { feest: 20, fotoshoot: 50, wekelijks: -15 },
 };
-function syncPriceRanges() {
-  for (const g of Object.values(db.settings.advice.groups)) {
-    const prices = g.tiers.map(t => t.price);
-    for (const id of g.types) { const t = db.types.find(x => x.id === id); if (t) t.priceRange = { min: Math.min(...prices), max: Math.max(...prices) }; }
-  }
+// standaard soort ruimte als de verhuurder (nog) niets koos
+function guessKind(l) {
+  if (['tuin'].includes(l.type)) return 'buiten';
+  if (['living', 'bureau'].includes(l.type)) return 'bemeubeld';
+  if ((l.amenities || []).includes('verwarming') || ['kelder', 'keuken', 'zaal'].includes(l.type)) return 'verwarmd';
+  return 'onverwarmd';
 }
 const num = (v, d = 0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
 function cleanPlan(b, old) {
@@ -117,11 +125,12 @@ function cleanPlan(b, old) {
 }
 function cleanAdvice(b, old) {
   const out = JSON.parse(JSON.stringify(old));
-  for (const [k, g] of Object.entries(out.groups)) {
-    const ng = b.groups?.[k]; if (!ng?.tiers) continue;
-    g.tiers = ng.tiers.map((t, i) => ({ upTo: i === ng.tiers.length - 1 ? null : Math.max(1, Math.round(num(t.upTo, 1))), price: Math.max(0, num(t.price, 0)) })).slice(0, 6);
+  if (Array.isArray(b.sizes) && b.sizes.length === out.sizes.length) {
+    const sz = b.sizes.map(x => Math.max(1, Math.round(num(x, 1))));
+    if (sz.every((x, i) => i === 0 || x > sz[i - 1])) out.sizes = sz; // grenzen moeten oplopen
   }
-  for (const k of ['perHour', 'perBooking', 'functions']) for (const key of Object.keys(out[k])) if (b[k]?.[key] !== undefined) out[k][key] = num(b[k][key], out[k][key]);
+  for (const k of SPACE_KINDS.map(x => x.key)) if (Array.isArray(b.prices?.[k])) out.prices[k] = out.prices[k].map((v, i) => Math.max(0, num(b.prices[k][i], v)));
+  for (const k of ['perBooking', 'functions']) for (const key of Object.keys(out[k])) if (b[k]?.[key] !== undefined) out[k][key] = num(b[k][key], out[k][key]);
   return out;
 }
 const DEFAULT_SETTINGS = { feeModel: 'split', guestFeePct: 10, guestFeeMin: 2, hostFeePct: 10, hostOnlyFeePct: 15, vatOnFeesPct: 0,
@@ -201,7 +210,7 @@ async function api(req, res, url) {
   let mt;
 
   if (p === '/api/meta' && m === 'GET')
-    return send(res, 200, { types: db.types, occasions: db.occasions, amenities: db.amenities, settings: db.settings, baseRules: db.baseRules, restrictions: db.restrictions });
+    return send(res, 200, { types: db.types, occasions: db.occasions, amenities: db.amenities, settings: db.settings, spaceKinds: SPACE_KINDS, baseRules: db.baseRules, restrictions: db.restrictions });
 
   // gebruikers (demo-login zonder wachtwoord)
   if (p === '/api/users' && m === 'GET') return send(res, 200, db.users.map(({ id, name, email }) => ({ id, name, email })));
@@ -407,9 +416,9 @@ async function api(req, res, url) {
     const s = db.settings;
     for (const k of ['guestFeePct', 'guestFeeMin', 'hostFeePct', 'vatOnFeesPct', 'maxDeposit', 'depositReleaseHours', 'maxBilledHours', 'clubPrice']) if (b[k] !== undefined) s[k] = Math.max(0, Number(b[k]) || 0);
     if (b.plan) s.plan = cleanPlan(b.plan, s.plan);
-    if (b.advice) { s.advice = cleanAdvice(b.advice, s.advice); syncPriceRanges(); }
+    if (b.advice) s.advice = cleanAdvice(b.advice, s.advice);
     if (b.resetPlan) s.plan = JSON.parse(JSON.stringify(DEFAULT_PLAN));
-    if (b.resetAdvice) { s.advice = JSON.parse(JSON.stringify(DEFAULT_ADVICE)); syncPriceRanges(); }
+    if (b.resetAdvice) s.advice = JSON.parse(JSON.stringify(DEFAULT_ADVICE));
     save(); return send(res, 200, s);
   }
   if (p === '/api/admin/stats' && m === 'GET') {
@@ -441,7 +450,7 @@ function validateListing(b) {
 function cleanListing(b) {
   const str = (v, n) => String(v || '').trim().slice(0, n);
   return {
-    title: str(b.title, 90), type: b.type, city: str(b.city, 60), area: str(b.area, 60), description: str(b.description, 3000),
+    title: str(b.title, 90), type: b.type, spaceKind: SPACE_KINDS.some(k => k.key === b.spaceKind) ? b.spaceKind : guessKind(b), city: str(b.city, 60), area: str(b.area, 60), description: str(b.description, 3000),
     rules: str(b.rules, 1500), pricePerHour: round2(Number(b.pricePerHour)), cleaningFee: round2(Math.max(0, Number(b.cleaningFee) || 0)),
     deposit: [0, 25, 50, 75, 100].filter(x => x <= (db.settings.maxDeposit || 100)).includes(Number(b.deposit)) ? Number(b.deposit) : 0, capacity: Math.round(Number(b.capacity)), sizeM2: Math.round(Number(b.sizeM2) || 0) || null,
     minHours: Math.max(1, Math.round(Number(b.minHours) || 1)), openFrom: b.openFrom || '08:00', openUntil: b.openUntil || '23:00',

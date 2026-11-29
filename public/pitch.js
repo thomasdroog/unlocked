@@ -67,13 +67,16 @@ function pagePitch() {
       <li><b>Lage drempel voor huurders.</b> ${s.guestFeePct}% servicekost (minimum ${eur(s.guestFeeMin)}) blijft klein: bij een tuin van € 36 is dat ${eur(Math.max(36 * s.guestFeePct / 100, s.guestFeeMin))}.</li>
       <li><b>Eerlijk voor verhuurders.</b> ${s.hostFeePct}% is lager dan wat een zaalverhuurder of café aan marge rekent, en plaatsen is gratis.</li>
       <li><b>Bewezen model.</b> Airbnb splitst al jaren op dezelfde manier tussen gast en host.</li>
-      <li><b>Betaalbaar houden.</b> Richtprijzen per type ruimte, dagprijs (max. 6 uur huur) en gratis servicekost voor verenigingen met een abonnement.</li>
+      <li><b>Betaalbaar houden.</b> Richtprijzen per oppervlakte en soort ruimte, dagprijs (max. 6 uur huur) en gratis servicekost voor verenigingen met een abonnement.</li>
     </ul>
   </div>
 
-  <div class="panel"><h2>Prijzen per type ruimte</h2>
-    <table class="list"><tr><th>Ruimte</th><th>Richtprijs</th><th>Voorbeeld</th><th>Huurder betaalt</th><th>Verhuurder krijgt</th><th>unlocked</th></tr>
-    ${[['tuin', 3, 12], ['living', 4, 16], ['werkplaats', 4, 18], ['garage', 5, 25]].map(([t, h, p]) => { const x = calcFees(s, h * p); return `<tr><td>${typeOf(t).icon} ${esc(typeOf(t).label)}</td><td>${rangeText(t)}</td><td>${h} uur × ${eur(p)}</td><td>${eur(x.guestTotal)}</td><td>${eur(x.hostPayout)}</td><td>${eur(x.gf + x.hf)}</td></tr>`; }).join('')}</table>
+  <div class="panel"><h2>Richtprijzen</h2>
+    <p>Richtprijs per uur volgens oppervlakte en soort ruimte. De verhuurder kiest zelf of hij iets meer of minder vraagt, en huurders kunnen een bod doen.</p>
+    ${adviceTable()}
+    <h3 style="margin-top:18px">Wat een boeking oplevert</h3>
+    <table class="list money"><tr><th>Voorbeeld</th><th>Huur</th><th>Huurder betaalt</th><th>Verhuurder krijgt</th><th>unlocked</th></tr>
+    ${PRICE_EXAMPLES.map(([t, k, m2, h]) => { const p = adviceFor(k, m2); const x = calcFees(s, h * p); return `<tr><td>${typeOf(t).icon} ${esc(typeOf(t).label)}, ${m2} m², ${esc(kindOf(k).label.toLowerCase().replace(/[()]/g, ''))}</td><td>${h} uur × ${eur(p)}</td><td>${eur(x.guestTotal)}</td><td>${eur(x.hostPayout)}</td><td>${eur(x.gf + x.hf)}</td></tr>`; }).join('')}</table>
   </div>
 
 

@@ -196,3 +196,8 @@ table.list tr.total td{font-weight:700;border-top:2px solid var(--line)}
 .flow3>div:nth-child(2){background:var(--accent-soft)}
 .flow3>div>b:first-child{font-size:1.1em;color:var(--brand)}
 @media (max-width:700px){.flow3{grid-template-columns:1fr}}
+
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.advtable td,.advtable th{white-space:nowrap}
+.advedit input{width:70px;padding:4px 6px}
+.advedit td{white-space:nowrap}

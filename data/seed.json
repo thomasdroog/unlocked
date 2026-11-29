@@ -1,0 +1,885 @@
+{
+  "settings": {
+    "feeModel": "split",
+    "guestFeePct": 10,
+    "feeRev2": true,
+    "planRev2": true,
+    "guestFeeMin": 2,
+    "hostFeePct": 10,
+    "hostOnlyFeePct": 15,
+    "vatOnFeesPct": 0,
+    "maxBilledHours": 6,
+    "clubPrice": 49,
+    "currency": "EUR",
+    "maxDeposit": 100,
+    "depositReleaseHours": 48
+  },
+  "types": [
+    {
+      "id": "living",
+      "label": "Living",
+      "icon": "🛋️",
+      "priceRange": {
+        "min": 10,
+        "max": 20
+      }
+    },
+    {
+      "id": "tuin",
+      "label": "Tuin",
+      "icon": "🌳",
+      "priceRange": {
+        "min": 8,
+        "max": 15
+      }
+    },
+    {
+      "id": "werkplaats",
+      "label": "Werkplaats / atelier",
+      "icon": "🛠️",
+      "priceRange": {
+        "min": 12,
+        "max": 25
+      }
+    },
+    {
+      "id": "zaal",
+      "label": "Zaaltje / feestruimte",
+      "icon": "🎉",
+      "priceRange": {
+        "min": 20,
+        "max": 40
+      }
+    },
+    {
+      "id": "kelder",
+      "label": "Kelder / bar",
+      "icon": "🍻",
+      "priceRange": {
+        "min": 10,
+        "max": 20
+      }
+    },
+    {
+      "id": "zolder",
+      "label": "Zolder",
+      "icon": "🏠",
+      "priceRange": {
+        "min": 10,
+        "max": 20
+      }
+    },
+    {
+      "id": "garage",
+      "label": "Garage / loods",
+      "icon": "🚗",
+      "priceRange": {
+        "min": 20,
+        "max": 40
+      }
+    },
+    {
+      "id": "keuken",
+      "label": "Keuken",
+      "icon": "🍳",
+      "priceRange": {
+        "min": 10,
+        "max": 20
+      }
+    },
+    {
+      "id": "bureau",
+      "label": "Kantoor / vergaderruimte",
+      "icon": "💼",
+      "priceRange": {
+        "min": 10,
+        "max": 20
+      }
+    }
+  ],
+  "occasions": [
+    {
+      "id": "sport",
+      "label": "Sport kijken",
+      "icon": "⚽"
+    },
+    {
+      "id": "feest",
+      "label": "Feestje",
+      "icon": "🎈"
+    },
+    {
+      "id": "vrijgezel",
+      "label": "Vrijgezellenfeest",
+      "icon": "🥂"
+    },
+    {
+      "id": "verjaardag",
+      "label": "Verjaardag",
+      "icon": "🎂"
+    },
+    {
+      "id": "vereniging",
+      "label": "Vereniging",
+      "icon": "🤝"
+    },
+    {
+      "id": "workshop",
+      "label": "Workshop",
+      "icon": "🎨"
+    },
+    {
+      "id": "vergadering",
+      "label": "Vergadering",
+      "icon": "📋"
+    },
+    {
+      "id": "repetitie",
+      "label": "Repetitie",
+      "icon": "🎸"
+    },
+    {
+      "id": "bbq",
+      "label": "BBQ",
+      "icon": "🔥"
+    },
+    {
+      "id": "spelavond",
+      "label": "Spelavond",
+      "icon": "🎲"
+    },
+    {
+      "id": "fotoshoot",
+      "label": "Fotoshoot / commercieel",
+      "icon": "📸"
+    }
+  ],
+  "amenities": [
+    {
+      "id": "tv",
+      "label": "Groot scherm / beamer"
+    },
+    {
+      "id": "wifi",
+      "label": "Wifi"
+    },
+    {
+      "id": "wc",
+      "label": "Toilet"
+    },
+    {
+      "id": "keuken",
+      "label": "Keuken"
+    },
+    {
+      "id": "koelkast",
+      "label": "Koelkast"
+    },
+    {
+      "id": "parking",
+      "label": "Parking"
+    },
+    {
+      "id": "stoelen",
+      "label": "Tafels & stoelen"
+    },
+    {
+      "id": "bbq",
+      "label": "BBQ"
+    },
+    {
+      "id": "muziek",
+      "label": "Muziekinstallatie"
+    },
+    {
+      "id": "verwarming",
+      "label": "Verwarming"
+    },
+    {
+      "id": "rolstoel",
+      "label": "Rolstoeltoegankelijk"
+    },
+    {
+      "id": "gereedschap",
+      "label": "Gereedschap"
+    },
+    {
+      "id": "overdekt",
+      "label": "Overdekt"
+    },
+    {
+      "id": "tap",
+      "label": "Tapinstallatie"
+    }
+  ],
+  "users": [
+    {
+      "id": "u_an",
+      "name": "An Peeters",
+      "email": "an@voorbeeld.be",
+      "since": 2024
+    },
+    {
+      "id": "u_koen",
+      "name": "Koen Janssens",
+      "email": "koen@voorbeeld.be",
+      "since": 2025
+    },
+    {
+      "id": "u_sara",
+      "name": "Sara De Smet",
+      "email": "sara@voorbeeld.be",
+      "since": 2025
+    },
+    {
+      "id": "u_tom",
+      "name": "Tom Maes",
+      "email": "tom@voorbeeld.be",
+      "since": 2026
+    }
+  ],
+  "listings": [
+    {
+      "id": "l_kelder",
+      "hostId": "u_koen",
+      "createdAt": "2026-10-01T10:00:00Z",
+      "active": true,
+      "image": null,
+      "cleaningFee": 0,
+      "deposit": 50,
+      "minHours": 3,
+      "openFrom": "09:00",
+      "openUntil": "23:59",
+      "instantBook": true,
+      "title": "Kelderbar met beamer voor matchavonden",
+      "type": "kelder",
+      "city": "Gent",
+      "area": "Ledeberg",
+      "pricePerHour": 15,
+      "capacity": 20,
+      "sizeM2": 45,
+      "description": "Gezellige ingerichte kelderbar met 3 meter projectiescherm, geluidsinstallatie en tapinstallatie. Ideaal om met je vriendengroep de Champions League of de Rode Duivels te volgen. Drank mag je zelf meebrengen.",
+      "rules": "Drank zelf meebrengen mag. Leeggoed terug in de bakken.",
+      "amenities": [
+        "tv",
+        "wifi",
+        "wc",
+        "koelkast",
+        "muziek",
+        "tap",
+        "verwarming"
+      ],
+      "occasions": [
+        "sport",
+        "feest",
+        "spelavond",
+        "verjaardag"
+      ],
+      "restrictions": [
+        "roken",
+        "jongeren",
+        "vrijgezel"
+      ],
+      "minAge": 18,
+      "quietFrom": "23:00",
+      "acceptsOffers": true,
+      "minOfferPct": 70
+    },
+    {
+      "id": "l_tuin",
+      "hostId": "u_an",
+      "createdAt": "2026-10-01T10:00:00Z",
+      "active": true,
+      "image": null,
+      "cleaningFee": 0,
+      "deposit": 0,
+      "minHours": 3,
+      "openFrom": "10:00",
+      "openUntil": "22:00",
+      "instantBook": false,
+      "title": "Grote tuin met overdekt terras",
+      "type": "tuin",
+      "city": "Leuven",
+      "area": "Heverlee",
+      "pricePerHour": 12,
+      "capacity": 40,
+      "sizeM2": 600,
+      "description": "Groene tuin van 600 m² met overdekt terras, grote BBQ en speelgazon. Perfect voor een verjaardag, buurtfeest of jeugdbeweging-activiteit.",
+      "rules": "Afval sorteren.",
+      "amenities": [
+        "bbq",
+        "wc",
+        "parking",
+        "stoelen",
+        "overdekt",
+        "koelkast"
+      ],
+      "occasions": [
+        "bbq",
+        "feest",
+        "vereniging"
+      ],
+      "restrictions": [
+        "fuif",
+        "muziek"
+      ],
+      "minAge": 18,
+      "quietFrom": "22:00",
+      "acceptsOffers": true,
+      "minOfferPct": 70
+    },
+    {
+      "id": "l_atelier",
+      "hostId": "u_sara",
+      "createdAt": "2026-10-01T10:00:00Z",
+      "active": true,
+      "image": null,
+      "cleaningFee": 0,
+      "deposit": 100,
+      "minHours": 2,
+      "openFrom": "08:00",
+      "openUntil": "21:00",
+      "instantBook": false,
+      "title": "Lichte houtwerkplaats met gereedschap",
+      "type": "werkplaats",
+      "city": "Antwerpen",
+      "area": "Berchem",
+      "pricePerHour": 18,
+      "capacity": 12,
+      "sizeM2": 80,
+      "description": "Volledig uitgeruste houtwerkplaats met werkbanken en handgereedschap. Geschikt voor workshops, repair cafés of een creatieve teambuilding.",
+      "rules": "Machines enkel na korte instructie. Gesloten schoenen verplicht.",
+      "amenities": [
+        "gereedschap",
+        "wc",
+        "wifi",
+        "stoelen",
+        "verwarming",
+        "parking"
+      ],
+      "occasions": [
+        "workshop",
+        "vereniging"
+      ],
+      "restrictions": [
+        "alcohol",
+        "fuif",
+        "huisdieren",
+        "roken"
+      ],
+      "minAge": 18,
+      "quietFrom": null,
+      "acceptsOffers": true,
+      "minOfferPct": 70
+    },
+    {
+      "id": "l_living",
+      "hostId": "u_an",
+      "createdAt": "2026-10-01T10:00:00Z",
+      "active": true,
+      "image": null,
+      "cleaningFee": 0,
+      "deposit": 0,
+      "minHours": 2,
+      "openFrom": "09:00",
+      "openUntil": "23:59",
+      "instantBook": true,
+      "title": "Ruime living met open keuken",
+      "type": "living",
+      "city": "Leuven",
+      "area": "Centrum",
+      "pricePerHour": 16,
+      "capacity": 15,
+      "sizeM2": 55,
+      "description": "Warme living met grote eettafel, open keuken en 65\" tv. Fijn voor een kookavond, spelletjesavond of kleine vergadering van je vereniging.",
+      "rules": "Schoenen uit graag.",
+      "amenities": [
+        "tv",
+        "wifi",
+        "wc",
+        "keuken",
+        "koelkast",
+        "stoelen",
+        "verwarming"
+      ],
+      "occasions": [
+        "spelavond",
+        "vergadering",
+        "sport",
+        "feest"
+      ],
+      "restrictions": [
+        "vrijgezel",
+        "fuif",
+        "jongeren",
+        "huisdieren",
+        "roken"
+      ],
+      "minAge": 21,
+      "quietFrom": "22:00",
+      "acceptsOffers": true,
+      "minOfferPct": 70
+    },
+    {
+      "id": "l_loods",
+      "hostId": "u_tom",
+      "createdAt": "2026-10-01T10:00:00Z",
+      "active": true,
+      "image": null,
+      "cleaningFee": 0,
+      "deposit": 0,
+      "minHours": 2,
+      "openFrom": "09:00",
+      "openUntil": "23:00",
+      "instantBook": false,
+      "title": "Lege loods voor repetities of opslag van decor",
+      "type": "garage",
+      "city": "Mechelen",
+      "area": "Nekkerspoel",
+      "pricePerHour": 25,
+      "capacity": 30,
+      "sizeM2": 150,
+      "description": "Grote geïsoleerde loods zonder buren aan de achterkant: je mag hier lawaai maken. Ideaal voor bandrepetities, toneelgezelschap of carnavalsgroep die een wagen bouwt.",
+      "rules": "Geen open vuur. Elektriciteit max 16A.",
+      "amenities": [
+        "wc",
+        "parking",
+        "verwarming",
+        "overdekt"
+      ],
+      "occasions": [
+        "repetitie",
+        "vereniging",
+        "workshop"
+      ],
+      "restrictions": [
+        "roken",
+        "fuif"
+      ],
+      "minAge": 18,
+      "quietFrom": null,
+      "acceptsOffers": true,
+      "minOfferPct": 70
+    },
+    {
+      "id": "l_zaal",
+      "hostId": "u_koen",
+      "createdAt": "2026-10-01T10:00:00Z",
+      "active": true,
+      "image": null,
+      "cleaningFee": 0,
+      "deposit": 100,
+      "minHours": 3,
+      "openFrom": "09:00",
+      "openUntil": "23:59",
+      "instantBook": false,
+      "title": "Zaaltje boven het café",
+      "type": "zaal",
+      "city": "Gent",
+      "area": "Sint-Amandsberg",
+      "pricePerHour": 30,
+      "capacity": 60,
+      "sizeM2": 110,
+      "description": "Klein feestzaaltje met eigen bar en podium. Wordt veel gebruikt door verenigingen voor hun algemene vergadering of quiz.",
+      "rules": "Drank via het café beneden (aan cafétarief).",
+      "amenities": [
+        "tv",
+        "wc",
+        "muziek",
+        "stoelen",
+        "tap",
+        "verwarming",
+        "wifi"
+      ],
+      "occasions": [
+        "feest",
+        "vereniging",
+        "vergadering",
+        "sport",
+        "verjaardag",
+        "vrijgezel"
+      ],
+      "restrictions": [
+        "jongeren"
+      ],
+      "minAge": 18,
+      "quietFrom": "01:00",
+      "acceptsOffers": false,
+      "minOfferPct": 70
+    },
+    {
+      "id": "l_zolder",
+      "hostId": "u_sara",
+      "createdAt": "2026-10-01T10:00:00Z",
+      "active": true,
+      "image": null,
+      "cleaningFee": 0,
+      "deposit": 0,
+      "minHours": 2,
+      "openFrom": "14:00",
+      "openUntil": "23:30",
+      "instantBook": true,
+      "title": "Knusse zolder voor spelletjesclub",
+      "type": "zolder",
+      "city": "Brugge",
+      "area": "Sint-Kruis",
+      "pricePerHour": 12,
+      "capacity": 8,
+      "sizeM2": 35,
+      "description": "Gezellige zolder met grote speltafel en een kast vol bordspellen die je mag gebruiken.",
+      "rules": "Rustig op de trap, de buren slapen.",
+      "amenities": [
+        "wifi",
+        "wc",
+        "stoelen",
+        "verwarming"
+      ],
+      "occasions": [
+        "spelavond",
+        "workshop"
+      ],
+      "restrictions": [
+        "alcohol",
+        "muziek",
+        "roken",
+        "vrijgezel",
+        "fuif"
+      ],
+      "minAge": 16,
+      "quietFrom": "22:00",
+      "acceptsOffers": true,
+      "minOfferPct": 70
+    },
+    {
+      "id": "l_bureau",
+      "hostId": "u_tom",
+      "createdAt": "2026-10-01T10:00:00Z",
+      "active": true,
+      "image": null,
+      "cleaningFee": 0,
+      "deposit": 0,
+      "minHours": 1,
+      "openFrom": "17:00",
+      "openUntil": "23:00",
+      "instantBook": false,
+      "title": "Vergaderruimte in ons kantoor (avonden & weekend)",
+      "type": "bureau",
+      "city": "Hasselt",
+      "area": "Centrum",
+      "pricePerHour": 14,
+      "capacity": 14,
+      "sizeM2": 40,
+      "description": "Professionele vergaderzaal met scherm en whiteboard, beschikbaar buiten de kantooruren. Ideaal voor bestuursvergaderingen van verenigingen.",
+      "rules": "Badge wordt afgegeven bij aankomst.",
+      "amenities": [
+        "tv",
+        "wifi",
+        "wc",
+        "stoelen",
+        "koelkast",
+        "rolstoel",
+        "parking",
+        "verwarming"
+      ],
+      "occasions": [
+        "vergadering",
+        "vereniging",
+        "workshop"
+      ],
+      "restrictions": [
+        "alcohol",
+        "fuif",
+        "koken",
+        "vrijgezel",
+        "roken"
+      ],
+      "minAge": 18,
+      "quietFrom": null,
+      "acceptsOffers": true,
+      "minOfferPct": 70
+    }
+  ],
+  "bookings": [
+    {
+      "id": "b1",
+      "listingId": "l_kelder",
+      "guestId": "u_tom",
+      "hostId": "u_koen",
+      "date": "2026-10-21",
+      "start": "20:00",
+      "end": "23:00",
+      "guests": 6,
+      "purpose": "",
+      "status": "bevestigd",
+      "createdAt": "2026-10-21T08:00:00Z",
+      "price": {
+        "hours": 3.0,
+        "billedHours": 3.0,
+        "guests": 6,
+        "base": 45.0,
+        "cleaning": 0,
+        "subtotal": 45.0,
+        "guestFee": 2.7,
+        "club": false,
+        "vatOnFees": 0,
+        "protection": 0,
+        "guestTotal": 47.7,
+        "hostFee": 4.5,
+        "hostPayout": 40.5,
+        "platformRevenue": 7.2,
+        "deposit": 50,
+        "feeModel": "split"
+      },
+      "occasion": ""
+    },
+    {
+      "id": "b2",
+      "listingId": "l_tuin",
+      "guestId": "u_sara",
+      "hostId": "u_an",
+      "date": "2026-09-14",
+      "start": "12:00",
+      "end": "18:00",
+      "guests": 6,
+      "purpose": "",
+      "status": "bevestigd",
+      "createdAt": "2026-09-14T08:00:00Z",
+      "price": {
+        "hours": 6.0,
+        "billedHours": 6.0,
+        "guests": 6,
+        "base": 72.0,
+        "cleaning": 0,
+        "subtotal": 72.0,
+        "guestFee": 4.32,
+        "club": false,
+        "vatOnFees": 0,
+        "protection": 0,
+        "guestTotal": 76.32,
+        "hostFee": 7.2,
+        "hostPayout": 64.8,
+        "platformRevenue": 11.52,
+        "deposit": 0,
+        "feeModel": "split"
+      },
+      "occasion": ""
+    },
+    {
+      "id": "b3",
+      "listingId": "l_atelier",
+      "guestId": "u_an",
+      "hostId": "u_sara",
+      "date": "2026-10-05",
+      "start": "10:00",
+      "end": "14:00",
+      "guests": 6,
+      "purpose": "",
+      "status": "bevestigd",
+      "createdAt": "2026-10-05T08:00:00Z",
+      "price": {
+        "hours": 4.0,
+        "billedHours": 4.0,
+        "guests": 6,
+        "base": 72.0,
+        "cleaning": 0,
+        "subtotal": 72.0,
+        "guestFee": 4.32,
+        "club": false,
+        "vatOnFees": 0,
+        "protection": 0,
+        "guestTotal": 76.32,
+        "hostFee": 7.2,
+        "hostPayout": 64.8,
+        "platformRevenue": 11.52,
+        "deposit": 100,
+        "feeModel": "split"
+      },
+      "occasion": ""
+    },
+    {
+      "id": "b4",
+      "listingId": "l_zaal",
+      "guestId": "u_sara",
+      "hostId": "u_koen",
+      "date": "2026-10-12",
+      "start": "19:00",
+      "end": "23:00",
+      "guests": 6,
+      "purpose": "",
+      "status": "bevestigd",
+      "createdAt": "2026-10-12T08:00:00Z",
+      "price": {
+        "hours": 4.0,
+        "billedHours": 4.0,
+        "guests": 6,
+        "base": 120.0,
+        "cleaning": 0,
+        "subtotal": 120.0,
+        "guestFee": 7.2,
+        "club": false,
+        "vatOnFees": 0,
+        "protection": 0,
+        "guestTotal": 127.2,
+        "hostFee": 12.0,
+        "hostPayout": 108.0,
+        "platformRevenue": 19.2,
+        "deposit": 100,
+        "feeModel": "split"
+      },
+      "occasion": ""
+    },
+    {
+      "id": "b5",
+      "listingId": "l_living",
+      "guestId": "u_koen",
+      "hostId": "u_an",
+      "date": "2026-10-25",
+      "start": "19:00",
+      "end": "23:00",
+      "guests": 6,
+      "purpose": "",
+      "status": "bevestigd",
+      "createdAt": "2026-10-25T08:00:00Z",
+      "price": {
+        "hours": 4.0,
+        "billedHours": 4.0,
+        "guests": 6,
+        "base": 64.0,
+        "cleaning": 0,
+        "subtotal": 64.0,
+        "guestFee": 3.84,
+        "club": false,
+        "vatOnFees": 0,
+        "protection": 0,
+        "guestTotal": 67.84,
+        "hostFee": 6.4,
+        "hostPayout": 57.6,
+        "platformRevenue": 10.24,
+        "deposit": 0,
+        "feeModel": "split"
+      },
+      "occasion": ""
+    }
+  ],
+  "reviews": [
+    {
+      "id": "r_b1",
+      "bookingId": "b1",
+      "listingId": "l_kelder",
+      "userId": "u_tom",
+      "stars": 5,
+      "text": "Top avond! Beamer was super scherp en Koen had alles klaargezet.",
+      "date": "2026-10-21"
+    },
+    {
+      "id": "r_b2",
+      "bookingId": "b2",
+      "listingId": "l_tuin",
+      "userId": "u_sara",
+      "stars": 5,
+      "text": "Prachtige tuin, ideaal voor het verjaardagsfeest van onze dochter.",
+      "date": "2026-09-14"
+    },
+    {
+      "id": "r_b3",
+      "bookingId": "b3",
+      "listingId": "l_atelier",
+      "userId": "u_an",
+      "stars": 4,
+      "text": "Goed gereedschap, mooi licht. Parking was wat zoeken.",
+      "date": "2026-10-05"
+    },
+    {
+      "id": "r_b4",
+      "bookingId": "b4",
+      "listingId": "l_zaal",
+      "userId": "u_sara",
+      "stars": 5,
+      "text": "Onze AV van de turnclub verliep vlot. Aanrader voor verenigingen.",
+      "date": "2026-10-12"
+    },
+    {
+      "id": "r_b5",
+      "bookingId": "b5",
+      "listingId": "l_living",
+      "userId": "u_koen",
+      "stars": 4,
+      "text": "Gezellig en proper, An is een vriendelijke gastvrouw.",
+      "date": "2026-10-25"
+    }
+  ],
+  "baseRules": [
+    {
+      "icon": "🧹",
+      "title": "Laat het achter zoals je het vond",
+      "text": "Ruim op, veeg of dweil waar nodig, zet meubels terug en neem je afval mee of sorteer het volgens de afspraken van de verhuurder."
+    },
+    {
+      "icon": "⏰",
+      "title": "Respecteer de geboekte uren",
+      "text": "Kom niet vroeger en vertrek op tijd, inclusief opruimen. Overnachten mag niet."
+    },
+    {
+      "icon": "👥",
+      "title": "Niet meer mensen dan geboekt",
+      "text": "Het maximum aantal personen geldt altijd, ook voor wie even binnenspringt."
+    },
+    {
+      "icon": "🏘️",
+      "title": "Respecteer de buren",
+      "text": "Geen lawaai buiten de stille uren van de verhuurder en zeker niet na 22 uur buiten."
+    },
+    {
+      "icon": "🔧",
+      "title": "Meld schade meteen",
+      "text": "Is er iets kapot of vuil gemaakt, meld het dan voor je vertrekt. Schade of extra schoonmaak kan de verhuurder via de borg aanrekenen."
+    },
+    {
+      "icon": "✅",
+      "title": "Alleen waarvoor je geboekt hebt",
+      "text": "Je gebruikt de ruimte enkel voor de gelegenheid die je bij het boeken opgaf, en volgt de huisregels van de verhuurder."
+    }
+  ],
+  "restrictions": [
+    {
+      "id": "vrijgezel",
+      "label": "Geen vrijgezellenfeesten",
+      "icon": "🥂"
+    },
+    {
+      "id": "fuif",
+      "label": "Geen fuiven of grote feesten",
+      "icon": "🎉"
+    },
+    {
+      "id": "jongeren",
+      "label": "Geen groepen onder 18 zonder volwassen begeleiding",
+      "icon": "🧒"
+    },
+    {
+      "id": "alcohol",
+      "label": "Geen alcohol",
+      "icon": "🍺"
+    },
+    {
+      "id": "roken",
+      "label": "Niet roken",
+      "icon": "🚭"
+    },
+    {
+      "id": "muziek",
+      "label": "Geen versterkte muziek",
+      "icon": "🔊"
+    },
+    {
+      "id": "huisdieren",
+      "label": "Geen huisdieren",
+      "icon": "🐾"
+    },
+    {
+      "id": "koken",
+      "label": "Niet zelf koken",
+      "icon": "🍳"
+    }
+  ]
+}

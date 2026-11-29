@@ -1,0 +1,7 @@
+{
+  "name": "unlocked",
+  "version": "0.1.0",
+  "description": "Lokaal platform om restruimtes per uur te verhuren",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}

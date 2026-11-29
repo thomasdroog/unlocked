@@ -1,0 +1,466 @@
+// unlocked — lokaal platform om restruimtes te verhuren.
+// Geen externe packages nodig: start met `node server.js` (Node 18+).
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = process.env.PORT || 3000;
+const ROOT = __dirname;
+const DATA_DIR = process.env.UNLOCKED_DATA || path.join(ROOT, 'data');
+const DB_FILE = path.join(DATA_DIR, 'db.json');
+const SEED_FILE = path.join(ROOT, 'data', 'seed.json');
+const PUBLIC = path.join(ROOT, 'public');
+const UPLOADS = path.join(PUBLIC, 'uploads');
+
+// ---------- opslag (JSON-bestand) ----------
+function loadDb() {
+  if (!fs.existsSync(DB_FILE)) fs.copyFileSync(SEED_FILE, DB_FILE);
+  return JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+}
+let db = loadDb();
+// oudere db.json aanvullen met nieuwe instellingen en richtprijzen
+function migrate() {
+  // beslissing 29 nov 2026: standaard 10% huurder + 10% verhuurder (eenmalig omzetten, daarna vrij instelbaar)
+  if (db.settings && !db.settings.feeRev2) { db.settings.guestFeePct = 10; db.settings.hostFeePct = 10; db.settings.feeRev2 = true; }
+  if (db.settings && !db.settings.planRev2) { delete db.settings.plan; db.settings.planRev2 = true; } // plancijfers herrekend voor 10% + 10%
+  const seed = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
+  db.settings = { ...DEFAULT_SETTINGS, ...db.settings, feeModel: 'split' };
+  if (db.settings.maxDeposit > 100) db.settings.maxDeposit = 100; // borg max € 100 (businessplan)
+  syncPriceRanges();
+  for (const k of ['protectionFee', 'protectionFeeLow', 'protectionThreshold']) delete db.settings[k]; // keuze: gesplitst, 10% verhuurder + 6% huurder
+  for (const t of db.types) { const st = seed.types.find(x => x.id === t.id); if (st) t.priceRange = st.priceRange; } // richtprijzen volgen altijd de seed
+  if (!db.baseRules) db.baseRules = seed.baseRules;
+  if (!db.restrictions) db.restrictions = seed.restrictions;
+  for (const o of seed.occasions) if (!db.occasions.some(x => x.id === o.id)) db.occasions.push(o);
+  for (const l of db.listings) { if (!l.restrictions) l.restrictions = []; if (!l.minAge) l.minAge = 18; if (l.quietFrom === undefined) l.quietFrom = null; if (l.acceptsOffers === undefined) l.acceptsOffers = true; if (!l.minOfferPct) l.minOfferPct = 70; }
+}
+function save() {
+  const tmp = DB_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
+  fs.renameSync(tmp, DB_FILE);
+}
+const id = (p) => p + '_' + crypto.randomBytes(5).toString('hex');
+const round2 = (n) => Math.round(n * 100) / 100;
+
+// ---------- prijsberekening (commissiemodel) ----------
+function hoursBetween(start, end) {
+  const [sh, sm] = start.split(':').map(Number);
+  const [eh, em] = end.split(':').map(Number);
+  return ((eh * 60 + em) - (sh * 60 + sm)) / 60;
+}
+// Prijslogica volgens het businessplan (betaalbaar houden):
+// - gast betaalt huur + servicekost (6%, minimum €2); geen schadefonds meer, wel een optionele borg van de verhuurder
+// - verhuurder krijgt huur min 10% commissie
+// - dagprijs: een boeking rekent nooit meer dan 6 uur huur aan
+// - verenigingen met een abonnement (€49/jaar) betalen geen servicekost
+const eurTxt = n => '€ ' + Number(n).toFixed(2).replace('.', ',');
+const OFFER_HOURS = 24; // een bod of tegenbod vervalt na 24 uur
+// borg: vastgehouden bij bevestiging, vrijgegeven X uur na het einde van de boeking tenzij de verhuurder schade meldt
+function bookingEnd(b) { return new Date(`${b.date}T${b.end === '23:59' ? '23:59' : b.end}:00`).getTime(); }
+function updateDeposits() {
+  const now = Date.now(); const hrs = db.settings.depositReleaseHours || 48; let changed = false;
+  for (const b of db.bookings) {
+    if (!b.price?.deposit) continue;
+    if (b.status === 'bevestigd' && !b.depositStatus) { b.depositStatus = 'vastgehouden'; changed = true; }
+    if (['geannuleerd', 'geweigerd', 'verlopen'].includes(b.status) && b.depositStatus === 'vastgehouden') { b.depositStatus = 'vrijgegeven'; changed = true; }
+    if (b.depositStatus === 'vastgehouden' && now > bookingEnd(b) + hrs * 3600e3) { b.depositStatus = 'vrijgegeven'; changed = true; }
+  }
+  if (changed) save();
+}
+function expireOffers() {
+  const now = Date.now(); let changed = false;
+  for (const b of db.bookings) if (['bod', 'tegenbod'].includes(b.status) && b.offers?.length && now - new Date(b.offers[b.offers.length - 1].at).getTime() > OFFER_HOURS * 3600e3) { b.status = 'verlopen'; changed = true; }
+  if (changed) save();
+}
+// businessplan (instelbaar in Beheer; de pitchpagina rekent hiermee)
+const DEFAULT_PLAN = {
+  years: [2027, 2028, 2029], spaces: [300, 1200, 3500], bookings: [2500, 12000, 36000], avgRent: [65, 70, 75],
+  costs: [
+    { key: 'personeel', name: 'Personeel', values: [0, 41400, 122860] },
+    { key: 'marketing', name: 'Marketing', values: [2000, 25000, 70000] },
+    { key: 'variabel', name: 'Variabele kosten per boeking', values: [4600, 22000, 68010], variable: true },
+    { key: 'verzekering', name: 'Verzekeringen', values: [3000, 9000, 21500] },
+    { key: 'technologie', name: 'Technologie', values: [300, 2600, 6300] },
+    { key: 'admin', name: 'Oprichting, administratie en juridisch', values: [4200, 4400, 7100] },
+    { key: 'kantoor', name: 'Kantoor, verplaatsingen, events', values: [0, 2000, 5000] },
+    { key: 'onvoorzien', name: 'Onvoorzien', values: [500, 3000, 8000] },
+  ],
+  taxLow: 20, taxHigh: 25, taxThreshold: 100000,
+};
+// prijsadvies (instelbaar in Beheer): basis per groep en oppervlakte (upTo null = groter), voorzieningen, gebruik
+const DEFAULT_ADVICE = {
+  groups: {
+    tuin: { label: 'Tuin', types: ['tuin'], tiers: [{ upTo: 100, price: 8 }, { upTo: 300, price: 11 }, { upTo: 500, price: 13 }, { upTo: null, price: 15 }] },
+    living: { label: 'Living, kelder, zolder, keuken, kantoor', types: ['living', 'kelder', 'zolder', 'keuken', 'bureau'], tiers: [{ upTo: 30, price: 10 }, { upTo: 50, price: 14 }, { upTo: null, price: 18 }] },
+    werkplaats: { label: 'Werkplaats of atelier', types: ['werkplaats'], tiers: [{ upTo: 30, price: 12 }, { upTo: 80, price: 17 }, { upTo: null, price: 22 }] },
+    garage: { label: 'Garage, loods, zaaltje', types: ['garage', 'zaal'], tiers: [{ upTo: 50, price: 20 }, { upTo: 150, price: 28 }, { upTo: null, price: 35 }] },
+  },
+  perHour: { verwarming: 2, keuken: 2, overdekt: 2, wc: 1 },
+  perBooking: { tv: 5, muziek: 5, stoelen: 5, parking: 3 },
+  functions: { feest: 20, fotoshoot: 50, wekelijks: -15 },
+};
+function syncPriceRanges() {
+  for (const g of Object.values(db.settings.advice.groups)) {
+    const prices = g.tiers.map(t => t.price);
+    for (const id of g.types) { const t = db.types.find(x => x.id === id); if (t) t.priceRange = { min: Math.min(...prices), max: Math.max(...prices) }; }
+  }
+}
+const num = (v, d = 0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
+function cleanPlan(b, old) {
+  const arr3 = (a, o) => [0, 1, 2].map(i => Math.max(0, Math.round(num(a?.[i], o[i]))));
+  return {
+    years: arr3(b.years, old.years), spaces: arr3(b.spaces, old.spaces), bookings: arr3(b.bookings, old.bookings), avgRent: arr3(b.avgRent, old.avgRent),
+    costs: old.costs.map(c => { const n = (b.costs || []).find(x => x.key === c.key); return { ...c, values: n ? arr3(n.values, c.values) : c.values }; }),
+    taxLow: num(b.taxLow, old.taxLow), taxHigh: num(b.taxHigh, old.taxHigh), taxThreshold: num(b.taxThreshold, old.taxThreshold),
+  };
+}
+function cleanAdvice(b, old) {
+  const out = JSON.parse(JSON.stringify(old));
+  for (const [k, g] of Object.entries(out.groups)) {
+    const ng = b.groups?.[k]; if (!ng?.tiers) continue;
+    g.tiers = ng.tiers.map((t, i) => ({ upTo: i === ng.tiers.length - 1 ? null : Math.max(1, Math.round(num(t.upTo, 1))), price: Math.max(0, num(t.price, 0)) })).slice(0, 6);
+  }
+  for (const k of ['perHour', 'perBooking', 'functions']) for (const key of Object.keys(out[k])) if (b[k]?.[key] !== undefined) out[k][key] = num(b[k][key], out[k][key]);
+  return out;
+}
+const DEFAULT_SETTINGS = { feeModel: 'split', guestFeePct: 10, guestFeeMin: 2, hostFeePct: 10, hostOnlyFeePct: 15, vatOnFeesPct: 0,
+  maxDeposit: 100, depositReleaseHours: 48, plan: DEFAULT_PLAN, advice: DEFAULT_ADVICE, maxBilledHours: 6, clubPrice: 49, currency: 'EUR' };
+function hasClub(user) { return !!(user && user.clubUntil && user.clubUntil >= new Date().toISOString().slice(0, 10)); }
+function quote(listing, hours, guests, user, rate) {
+  const s = db.settings;
+  const billedHours = s.maxBilledHours > 0 ? Math.min(hours, s.maxBilledHours) : hours;
+  const pricePerHour = rate || listing.pricePerHour;
+  const base = round2(pricePerHour * billedHours);
+  const cleaning = listing.cleaningFee || 0;
+  const subtotal = round2(base + cleaning);
+  const club = hasClub(user);
+  let guestFee, hostFee;
+  if (s.feeModel === 'host_only') {
+    guestFee = 0;
+    hostFee = round2(subtotal * s.hostOnlyFeePct / 100);
+  } else {
+    guestFee = club ? 0 : round2(Math.max(subtotal * s.guestFeePct / 100, s.guestFeeMin || 0));
+    hostFee = round2(subtotal * s.hostFeePct / 100);
+  }
+  const vatOnFees = round2((guestFee) * (s.vatOnFeesPct || 0) / 100);
+  const protection = 0; // schadefonds vervallen (beslissing 29/11/2026): borg in de plaats
+  const guestTotal = round2(subtotal + guestFee + vatOnFees + protection);
+  const hostPayout = round2(subtotal - hostFee);
+  const platformRevenue = round2(guestFee + hostFee + protection);
+  return { hours, billedHours, pricePerHour, askingPricePerHour: listing.pricePerHour, guests, base, cleaning, subtotal, guestFee, club, vatOnFees, protection,
+    guestTotal, hostFee, hostPayout, platformRevenue, deposit: listing.deposit || 0, feeModel: s.feeModel };
+}
+migrate();
+
+function overlaps(listingId, date, start, end, ignoreId) {
+  return db.bookings.some(b => b.listingId === listingId && b.date === date && b.id !== ignoreId &&
+    ['aangevraagd', 'bevestigd', 'bod', 'tegenbod'].includes(b.status) && start < b.end && b.start < end);
+}
+function ratingOf(listingId) {
+  const r = db.reviews.filter(x => x.listingId === listingId);
+  if (!r.length) return { avg: null, count: 0 };
+  return { avg: round2(r.reduce((a, x) => a + x.stars, 0) / r.length), count: r.length };
+}
+function publicListing(l) {
+  const host = db.users.find(u => u.id === l.hostId);
+  return { ...l, host: host ? { id: host.id, name: host.name, since: host.since } : null, rating: ratingOf(l.id) };
+}
+
+// ---------- http helpers ----------
+function send(res, status, data) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(data));
+}
+function body(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > 8e6) { reject(new Error('Te groot')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {}); } catch (e) { reject(e); } });
+  });
+}
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon' };
+function serveStatic(req, res, pathname) {
+  let p = path.normalize(path.join(PUBLIC, decodeURIComponent(pathname)));
+  if (!p.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
+  if (pathname === '/' || !fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(PUBLIC, 'index.html');
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' });
+  fs.createReadStream(p).pipe(res);
+}
+function currentUser(req) {
+  const uid = req.headers['x-user-id'];
+  return db.users.find(u => u.id === uid) || null;
+}
+
+// ---------- API ----------
+async function api(req, res, url) {
+  const m = req.method; const p = url.pathname; const q = url.searchParams;
+  const me = currentUser(req);
+  expireOffers(); updateDeposits();
+  let mt;
+
+  if (p === '/api/meta' && m === 'GET')
+    return send(res, 200, { types: db.types, occasions: db.occasions, amenities: db.amenities, settings: db.settings, baseRules: db.baseRules, restrictions: db.restrictions });
+
+  // gebruikers (demo-login zonder wachtwoord)
+  if (p === '/api/users' && m === 'GET') return send(res, 200, db.users.map(({ id, name, email }) => ({ id, name, email })));
+  if (p === '/api/login' && m === 'POST') {
+    const b = await body(req);
+    const name = String(b.name || '').trim(); const email = String(b.email || '').trim().toLowerCase();
+    if (!name || !email.includes('@')) return send(res, 400, { error: 'Vul een naam en geldig e-mailadres in.' });
+    let u = db.users.find(x => x.email === email);
+    if (!u) { u = { id: id('u'), name, email, since: new Date().getFullYear() }; db.users.push(u); save(); }
+    return send(res, 200, { ...u, club: hasClub(u) });
+  }
+  if (p === '/api/me' && m === 'GET') return me ? send(res, 200, { ...me, club: hasClub(me) }) : send(res, 401, { error: 'Niet ingelogd.' });
+  // verenigingsabonnement (demo: geen echte betaling)
+  if (p === '/api/me/club' && m === 'POST') {
+    if (!me) return send(res, 401, { error: 'Log eerst in.' });
+    const d = new Date(); d.setFullYear(d.getFullYear() + 1);
+    me.clubUntil = d.toISOString().slice(0, 10); save();
+    return send(res, 200, { ...me, club: true });
+  }
+
+  // ruimtes
+  if (p === '/api/listings' && m === 'GET') {
+    let list = db.listings.filter(l => l.active !== false);
+    const text = (q.get('q') || '').toLowerCase();
+    if (text) list = list.filter(l => (l.title + ' ' + l.city + ' ' + l.description).toLowerCase().includes(text));
+    if (q.get('type')) list = list.filter(l => l.type === q.get('type'));
+    if (q.get('occasion')) list = list.filter(l => (l.occasions || []).includes(q.get('occasion')));
+    if (q.get('guests')) list = list.filter(l => l.capacity >= Number(q.get('guests')));
+    if (q.get('maxPrice')) list = list.filter(l => l.pricePerHour <= Number(q.get('maxPrice')));
+    if (q.get('host')) list = db.listings.filter(l => l.hostId === q.get('host'));
+    const date = q.get('date');
+    if (date && q.get('start') && q.get('end')) list = list.filter(l => !overlaps(l.id, date, q.get('start'), q.get('end')));
+    const sort = q.get('sort');
+    if (sort === 'prijs') list.sort((a, b) => a.pricePerHour - b.pricePerHour);
+    if (sort === 'capaciteit') list.sort((a, b) => b.capacity - a.capacity);
+    if (sort === 'score') list.sort((a, b) => (ratingOf(b.id).avg || 0) - (ratingOf(a.id).avg || 0));
+    return send(res, 200, list.map(publicListing));
+  }
+  if (p === '/api/listings' && m === 'POST') {
+    if (!me) return send(res, 401, { error: 'Log eerst in.' });
+    const b = await body(req);
+    const err = validateListing(b); if (err) return send(res, 400, { error: err });
+    const l = { id: id('l'), hostId: me.id, createdAt: new Date().toISOString(), active: true, ...cleanListing(b) };
+    db.listings.push(l); save();
+    return send(res, 201, publicListing(l));
+  }
+  if ((mt = p.match(/^\/api\/listings\/([\w-]+)$/))) {
+    const l = db.listings.find(x => x.id === mt[1]);
+    if (!l) return send(res, 404, { error: 'Ruimte niet gevonden.' });
+    if (m === 'GET') {
+      const bookings = db.bookings.filter(b => b.listingId === l.id && ['aangevraagd', 'bevestigd'].includes(b.status))
+        .map(b => ({ date: b.date, start: b.start, end: b.end }));
+      const reviews = db.reviews.filter(r => r.listingId === l.id).map(r => ({ ...r, author: (db.users.find(u => u.id === r.userId) || {}).name }));
+      return send(res, 200, { ...publicListing(l), busy: bookings, reviews });
+    }
+    if (m === 'PUT') {
+      if (!me || me.id !== l.hostId) return send(res, 403, { error: 'Alleen de verhuurder kan dit aanpassen.' });
+      const b = await body(req);
+      if (b.active !== undefined && Object.keys(b).length === 1) { l.active = !!b.active; save(); return send(res, 200, publicListing(l)); }
+      const err = validateListing(b); if (err) return send(res, 400, { error: err });
+      Object.assign(l, cleanListing(b)); save();
+      return send(res, 200, publicListing(l));
+    }
+  }
+
+  // prijsofferte
+  if (p === '/api/quote' && m === 'POST') {
+    const b = await body(req);
+    const l = db.listings.find(x => x.id === b.listingId);
+    if (!l) return send(res, 404, { error: 'Ruimte niet gevonden.' });
+    const h = hoursBetween(b.start, b.end);
+    if (!(h > 0)) return send(res, 400, { error: 'Eindtijd moet na de starttijd liggen.' });
+    const offer = Number(b.offerPricePerHour) || 0;
+    return send(res, 200, quote(l, h, Number(b.guests) || 1, me, offer > 0 && offer < l.pricePerHour ? round2(offer) : 0));
+  }
+
+  // boekingen
+  if (p === '/api/bookings' && m === 'POST') {
+    if (!me) return send(res, 401, { error: 'Log eerst in om te boeken.' });
+    const b = await body(req);
+    const l = db.listings.find(x => x.id === b.listingId);
+    if (!l) return send(res, 404, { error: 'Ruimte niet gevonden.' });
+    if (l.hostId === me.id) return send(res, 400, { error: 'Je kan je eigen ruimte niet boeken.' });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '')) return send(res, 400, { error: 'Kies een datum.' });
+    if (b.date < new Date().toISOString().slice(0, 10)) return send(res, 400, { error: 'Die datum ligt in het verleden.' });
+    const h = hoursBetween(b.start || '', b.end || '');
+    if (!(h > 0)) return send(res, 400, { error: 'Eindtijd moet na de starttijd liggen.' });
+    if (h < (l.minHours || 1)) return send(res, 400, { error: `Minimum ${l.minHours} uur voor deze ruimte.` });
+    if (b.start < (l.openFrom || '00:00') || b.end > (l.openUntil || '23:59')) return send(res, 400, { error: `Deze ruimte is beschikbaar van ${l.openFrom} tot ${l.openUntil === '23:59' ? '24:00' : l.openUntil}.` });
+    const guests = Number(b.guests) || 1;
+    if (guests > l.capacity) return send(res, 400, { error: `Maximaal ${l.capacity} personen.` });
+    if (!b.agree) return send(res, 400, { error: 'Ga akkoord met de basisregels en de huisregels om te boeken.' });
+    const occasion = String(b.occasion || '');
+    if (!occasion) return send(res, 400, { error: 'Kies waarvoor je de ruimte wil gebruiken.' });
+    if (occasion !== 'anders' && !(l.occasions || []).includes(occasion)) return send(res, 400, { error: 'De verhuurder laat deze gelegenheid niet toe in deze ruimte.' });
+    if (occasion === 'anders' && !String(b.purpose || '').trim()) return send(res, 400, { error: 'Beschrijf kort waarvoor je de ruimte wil gebruiken.' });
+    // afbieden (zoals Vinted): lager bod dan de vraagprijs
+    let offer = Number(b.offerPricePerHour) || 0;
+    if (offer && offer >= l.pricePerHour) offer = 0;
+    if (offer) {
+      if (l.acceptsOffers === false) return send(res, 400, { error: 'Deze verhuurder aanvaardt geen biedingen.' });
+      const min = Math.ceil(l.pricePerHour * (l.minOfferPct || 70) / 100 * 2) / 2;
+      if (offer < min) return send(res, 400, { error: `Je bod moet minstens ${min.toFixed(2).replace('.', ',')} euro per uur zijn.` });
+      offer = round2(offer);
+    }
+    if (overlaps(l.id, b.date, b.start, b.end)) return send(res, 409, { error: 'Deze ruimte is dan al geboekt. Kies een ander tijdslot.' });
+    const booking = { id: id('b'), listingId: l.id, guestId: me.id, hostId: l.hostId, date: b.date, start: b.start, end: b.end,
+      guests, occasion, purpose: String(b.purpose || '').slice(0, 500), agreedToRules: true, status: offer ? 'bod' : l.instantBook ? 'bevestigd' : 'aangevraagd',
+      offers: offer ? [{ by: 'huurder', pricePerHour: offer, message: String(b.offerMessage || '').trim().slice(0, 400), at: new Date().toISOString() }] : [],
+      price: quote(l, h, guests, me, offer), createdAt: new Date().toISOString() };
+    db.bookings.push(booking); save();
+    return send(res, 201, booking);
+  }
+  if (p === '/api/bookings' && m === 'GET') {
+    if (!me) return send(res, 401, { error: 'Log eerst in.' });
+    const decorate = b => ({ ...b, listing: (({ id, title, city, type, image }) => ({ id, title, city, type, image }))(db.listings.find(l => l.id === b.listingId) || {}),
+      guest: (db.users.find(u => u.id === b.guestId) || {}).name, reviewed: db.reviews.some(r => r.bookingId === b.id) });
+    return send(res, 200, {
+      asGuest: db.bookings.filter(b => b.guestId === me.id).map(decorate).reverse(),
+      asHost: db.bookings.filter(b => b.hostId === me.id).map(decorate).reverse(),
+    });
+  }
+  if ((mt = p.match(/^\/api\/bookings\/([\w-]+)\/(bevestig|weiger|annuleer|tegenbod|aanvaard|bod)$/)) && m === 'POST') {
+    const bk = db.bookings.find(x => x.id === mt[1]);
+    if (!bk) return send(res, 404, { error: 'Boeking niet gevonden.' });
+    const action = mt[2]; const isHost = me && me.id === bk.hostId; const isGuest = me && me.id === bk.guestId;
+    const l = db.listings.find(x => x.id === bk.listingId);
+    const reprice = rate => { const guest = db.users.find(u => u.id === bk.guestId); bk.price = quote(l, hoursBetween(bk.start, bk.end), bk.guests, guest, rate < l.pricePerHour ? rate : 0); };
+    if (action === 'annuleer') {
+      if (!isHost && !isGuest) return send(res, 403, { error: 'Geen toegang.' });
+      if (!['aangevraagd', 'bevestigd', 'bod', 'tegenbod'].includes(bk.status)) return send(res, 400, { error: 'Kan niet meer geannuleerd worden.' });
+      bk.status = 'geannuleerd'; bk.cancelledBy = isGuest ? 'huurder' : 'verhuurder';
+    } else if (bk.status === 'aangevraagd') {
+      if (!isHost || !['bevestig', 'weiger'].includes(action)) return send(res, 403, { error: 'Alleen de verhuurder kan dit.' });
+      bk.status = action === 'bevestig' ? 'bevestigd' : 'geweigerd';
+    } else if (bk.status === 'bod') {
+      // verhuurder beslist over het bod van de huurder
+      if (!isHost) return send(res, 403, { error: 'Alleen de verhuurder kan op een bod reageren.' });
+      if (action === 'bevestig') { bk.status = 'bevestigd'; reprice(bk.offers[bk.offers.length - 1].pricePerHour); }
+      else if (action === 'weiger') bk.status = 'geweigerd';
+      else if (action === 'tegenbod') {
+        const b = await body(req); const lastBid = bk.offers[bk.offers.length - 1].pricePerHour; const price = round2(Number(b.pricePerHour) || 0);
+        const maxCounter = [...bk.offers].reverse().find(o => o.by === 'verhuurder')?.pricePerHour ?? l.pricePerHour;
+        if (!(price > lastBid && price <= maxCounter)) return send(res, 400, { error: `Je tegenbod moet hoger dan ${eurTxt(lastBid)} en hoogstens ${eurTxt(maxCounter)} per uur zijn.` });
+        bk.offers.push({ by: 'verhuurder', pricePerHour: price, message: String(b.message || '').trim().slice(0, 400), at: new Date().toISOString() }); bk.status = 'tegenbod'; reprice(price);
+      } else return send(res, 400, { error: 'Onbekende actie.' });
+    } else if (bk.status === 'tegenbod') {
+      // huurder beslist over het tegenbod van de verhuurder
+      if (!isGuest || !['aanvaard', 'weiger', 'bod'].includes(action)) return send(res, 403, { error: 'Alleen de huurder kan op een tegenbod reageren.' });
+      if (action === 'bod') {
+        // huurder doet een nieuw bod: hoger dan zijn vorige bod, lager dan het tegenbod
+        const b = await body(req); const counter = bk.offers[bk.offers.length - 1].pricePerHour;
+        const prevBid = [...bk.offers].reverse().find(o => o.by === 'huurder')?.pricePerHour ?? 0; const price = round2(Number(b.pricePerHour) || 0);
+        if (!(price > prevBid && price < counter)) return send(res, 400, { error: `Je nieuwe bod moet hoger dan ${eurTxt(prevBid)} en lager dan ${eurTxt(counter)} per uur zijn.` });
+        bk.offers.push({ by: 'huurder', pricePerHour: price, message: String(b.message || '').trim().slice(0, 400), at: new Date().toISOString() }); bk.status = 'bod'; reprice(price);
+      } else bk.status = action === 'aanvaard' ? 'bevestigd' : 'geweigerd';
+    } else return send(res, 400, { error: 'Deze boeking is al behandeld.' });
+    save(); return send(res, 200, bk);
+  }
+
+  // borg: schade melden binnen de termijn na de boeking
+  if ((mt = p.match(/^\/api\/bookings\/([\w-]+)\/schade$/)) && m === 'POST') {
+    const bk = db.bookings.find(x => x.id === mt[1]);
+    if (!bk) return send(res, 404, { error: 'Boeking niet gevonden.' });
+    if (!me || me.id !== bk.hostId) return send(res, 403, { error: 'Alleen de verhuurder kan schade melden.' });
+    if (bk.depositStatus !== 'vastgehouden') return send(res, 400, { error: 'Er is geen borg meer vastgehouden voor deze boeking.' });
+    if (Date.now() < new Date(bk.date + 'T00:00:00').getTime()) return send(res, 400, { error: 'Schade melden kan pas vanaf de dag van de boeking.' });
+    const b = await body(req); const amount = round2(Number(b.amount) || 0); const reason = String(b.reason || '').trim().slice(0, 500);
+    const photos = (Array.isArray(b.photos) ? b.photos : []).filter(x => typeof x === 'string' && x.startsWith('/uploads/')).slice(0, 6);
+    if (!(amount > 0 && amount <= bk.price.deposit)) return send(res, 400, { error: `Kies een bedrag tussen 0 en ${bk.price.deposit} euro.` });
+    if (!reason) return send(res, 400, { error: 'Beschrijf kort de schade of wat er niet proper was.' });
+    bk.depositStatus = 'schade gemeld'; bk.depositClaim = { amount, reason, photos, at: new Date().toISOString() };
+    save(); return send(res, 200, bk);
+  }
+
+  // reviews
+  if (p === '/api/reviews' && m === 'POST') {
+    if (!me) return send(res, 401, { error: 'Log eerst in.' });
+    const b = await body(req);
+    const bk = db.bookings.find(x => x.id === b.bookingId && x.guestId === me.id);
+    if (!bk || bk.status !== 'bevestigd') return send(res, 400, { error: 'Je kan enkel een bevestigde boeking beoordelen.' });
+    if (db.reviews.some(r => r.bookingId === bk.id)) return send(res, 400, { error: 'Al beoordeeld.' });
+    const stars = Math.max(1, Math.min(5, Number(b.stars) || 5));
+    const r = { id: id('r'), bookingId: bk.id, listingId: bk.listingId, userId: me.id, stars, text: String(b.text || '').slice(0, 1000), date: new Date().toISOString().slice(0, 10) };
+    db.reviews.push(r); save(); return send(res, 201, r);
+  }
+
+  // foto upload (base64 data-URL)
+  if (p === '/api/upload' && m === 'POST') {
+    if (!me) return send(res, 401, { error: 'Log eerst in.' });
+    const b = await body(req);
+    const mm = String(b.dataUrl || '').match(/^data:image\/(png|jpe?g|webp);base64,(.+)$/);
+    if (!mm) return send(res, 400, { error: 'Enkel PNG, JPG of WEBP.' });
+    fs.mkdirSync(UPLOADS, { recursive: true });
+    const name = id('img') + '.' + (mm[1] === 'jpeg' ? 'jpg' : mm[1]);
+    fs.writeFileSync(path.join(UPLOADS, name), Buffer.from(mm[2], 'base64'));
+    return send(res, 201, { url: '/uploads/' + name });
+  }
+
+  // beheer: commissie-instellingen + omzet
+  if (p === '/api/admin/settings' && m === 'PUT') {
+    const b = await body(req);
+    const s = db.settings;
+    for (const k of ['guestFeePct', 'guestFeeMin', 'hostFeePct', 'vatOnFeesPct', 'maxDeposit', 'depositReleaseHours', 'maxBilledHours', 'clubPrice']) if (b[k] !== undefined) s[k] = Math.max(0, Number(b[k]) || 0);
+    if (b.plan) s.plan = cleanPlan(b.plan, s.plan);
+    if (b.advice) { s.advice = cleanAdvice(b.advice, s.advice); syncPriceRanges(); }
+    if (b.resetPlan) s.plan = JSON.parse(JSON.stringify(DEFAULT_PLAN));
+    if (b.resetAdvice) { s.advice = JSON.parse(JSON.stringify(DEFAULT_ADVICE)); syncPriceRanges(); }
+    save(); return send(res, 200, s);
+  }
+  if (p === '/api/admin/stats' && m === 'GET') {
+    const conf = db.bookings.filter(b => b.status === 'bevestigd');
+    const sum = k => round2(conf.reduce((a, b) => a + (b.price[k] || 0), 0));
+    return send(res, 200, {
+      listings: db.listings.length, users: db.users.length, bookings: db.bookings.length, confirmed: conf.length,
+      gmv: sum('guestTotal'), hostPayouts: sum('hostPayout'), guestFees: sum('guestFee'), hostFees: sum('hostFee'),
+      protection: sum('protection'), platformRevenue: sum('platformRevenue'),
+      recent: db.bookings.slice(-10).reverse().map(b => ({ id: b.id, date: b.date, status: b.status, title: (db.listings.find(l => l.id === b.listingId) || {}).title, total: b.price.guestTotal, revenue: b.price.platformRevenue })),
+    });
+  }
+  if (p === '/api/admin/reset' && m === 'POST') {
+    const keep = db.settings; fs.copyFileSync(SEED_FILE, DB_FILE); db = loadDb(); db.settings = keep; migrate(); save(); return send(res, 200, { ok: true }); // instellingen (commissie, plan, richtprijzen) blijven behouden
+  }
+
+  return send(res, 404, { error: 'Onbekend endpoint.' });
+}
+
+function validateListing(b) {
+  if (!String(b.title || '').trim()) return 'Geef je ruimte een titel.';
+  if (!String(b.city || '').trim()) return 'Vul de gemeente in.';
+  if (!db.types.some(t => t.id === b.type)) return 'Kies een type ruimte.';
+  if (!(Number(b.pricePerHour) > 0)) return 'Vul een prijs per uur in.';
+  if (!(Number(b.capacity) > 0)) return 'Vul het maximum aantal personen in.';
+  if (!(b.occasions || []).length) return 'Kies minstens één gelegenheid die je toelaat.';
+  return null;
+}
+function cleanListing(b) {
+  const str = (v, n) => String(v || '').trim().slice(0, n);
+  return {
+    title: str(b.title, 90), type: b.type, city: str(b.city, 60), area: str(b.area, 60), description: str(b.description, 3000),
+    rules: str(b.rules, 1500), pricePerHour: round2(Number(b.pricePerHour)), cleaningFee: round2(Math.max(0, Number(b.cleaningFee) || 0)),
+    deposit: [0, 25, 50, 75, 100].filter(x => x <= (db.settings.maxDeposit || 100)).includes(Number(b.deposit)) ? Number(b.deposit) : 0, capacity: Math.round(Number(b.capacity)), sizeM2: Math.round(Number(b.sizeM2) || 0) || null,
+    minHours: Math.max(1, Math.round(Number(b.minHours) || 1)), openFrom: b.openFrom || '08:00', openUntil: b.openUntil || '23:00',
+    instantBook: !!b.instantBook, acceptsOffers: b.acceptsOffers !== false && b.acceptsOffers !== '',
+    minOfferPct: [50, 60, 70, 80, 90].includes(Number(b.minOfferPct)) ? Number(b.minOfferPct) : 70, amenities: (b.amenities || []).filter(a => db.amenities.some(x => x.id === a)),
+    occasions: (b.occasions || []).filter(o => db.occasions.some(x => x.id === o)),
+    restrictions: (b.restrictions || []).filter(r => db.restrictions.some(x => x.id === r)),
+    minAge: [16, 18, 21, 25].includes(Number(b.minAge)) ? Number(b.minAge) : 18,
+    quietFrom: /^\d{2}:\d{2}$/.test(b.quietFrom || '') ? b.quietFrom : null, image: str(b.image, 300) || null,
+  };
+}
+
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  try {
+    if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+    serveStatic(req, res, url.pathname);
+  } catch (e) {
+    console.error(e);
+    send(res, 500, { error: 'Er ging iets mis: ' + e.message });
+  }
+}).listen(PORT, () => console.log(`unlocked draait op http://localhost:${PORT}`));

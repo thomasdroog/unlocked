@@ -1,0 +1,112 @@
+# unlocked: ruimtes per uur verhuren
+
+Lokaal prototype van een platform waar mensen hun living, tuin, werkplaats, kelder of zolder per uur verhuren aan verenigingen, vriendengroepen en organisatoren.
+
+## Starten
+
+**Op de Mac van Thomas:** klik op het unlocked-icoon in het Dock. De app start de server met de nieuwste versie en opent de site. Data staat in `~/Library/Application Support/unlocked`.
+
+**Op een andere computer:**
+
+**Snelste manier:** pak de zip uit en dubbelklik op `start-windows.bat` (Windows) of `start-mac.command` (Mac). De website opent dan vanzelf in je browser. Laat het zwarte venster open zolang je de site gebruikt.
+
+Of manueel:
+
+1. Installeer **Node.js 18 of nieuwer** (https://nodejs.org, kies "LTS").
+2. Open een terminal in deze map en voer uit:
+
+   ```
+   node server.js
+   ```
+   (of `npm start`). Er hoeven geen packages geïnstalleerd te worden.
+3. Open **http://localhost:3000** in je browser.
+
+Andere poort? `PORT=8080 node server.js` (Windows PowerShell: `$env:PORT=8080; node server.js`).
+
+## Wat zit erin
+
+- **Zoeken**: op gemeente of trefwoord, datum en uren (enkel vrije ruimtes), aantal personen, type ruimte, gelegenheid (sport kijken, vereniging, BBQ, ...), max. prijs; sorteren.
+- **Ruimtepagina**: beschrijving, voorzieningen, huisregels, borg, beoordelingen, bezette tijdsloten en een live prijsopbouw.
+- **Boeken per uur**: direct boeken of op aanvraag (verhuurder bevestigt/weigert), annuleren, dubbele boekingen worden geweigerd, minimumduur en openingsuren worden gecontroleerd.
+- **Ruimte plaatsen/bewerken**: met foto-upload, prijs per uur, schoonmaakkost, borg en een voorbeeld van wat je verdient.
+- **Mijn boekingen**: als huurder en als verhuurder, met uitbetaling per boeking; beoordelingen achterlaten.
+- **Verdienmodel & businessplan** (`#/verdienmodel`, link onderaan): pitchpagina met het verdienmodel, een rekenvoorbeeld per boeking en de kerncijfers van het businessplan 2027–2029.
+- **Beheer** (`#/beheer`, link onderaan): commissiemodel instellen, omzet van het platform, recente boekingen, demo-data herstellen.
+
+Inloggen is een demo-login zonder wachtwoord (naam + e-mail). Er zijn vier demo-accounts: An, Koen, Sara en Tom.
+
+## Regels
+
+- **Basisregels van unlocked** (gelden bij elke boeking, staan op elke ruimtepagina en bij "Hoe werkt het"): de ruimte achterlaten zoals je ze vond, de geboekte uren en het aantal personen respecteren, de buren respecteren, schade meteen melden, en de ruimte enkel gebruiken waarvoor je boekte. Ze staan in `data/seed.json` onder `baseRules`.
+- **Verhuurder kiest zelf** per ruimte: welke gelegenheden mogen (bv. spelavond, sport kijken), wat niet mag (bv. geen vrijgezellenfeesten, geen groepen onder 18 zonder begeleiding, niet roken, geen alcohol), de minimumleeftijd van de huurder, vanaf wanneer het stil moet zijn, en extra huisregels.
+- **Bij het boeken** kiest de huurder waarvoor de ruimte dient (enkel uit wat de verhuurder toelaat, of "iets anders" met uitleg) en vinkt aan dat hij akkoord gaat met de regels. Zonder dat lukt de boeking niet.
+
+## Prijsadvies en afbieden
+
+- **Prijsadvies** bij het plaatsen van een ruimte: basisprijs per type en oppervlakte (bv. tuin tot 100 m² € 8, 100–300 m² € 11, 300–500 m² € 13, groter € 15 per uur), plus voorzieningen (verwarmd, keuken, overkapping +€ 2/uur, toilet +€ 1/uur; beamer, geluid, tafels en stoelen +€ 5 per boeking, parking +€ 3 per boeking). Per gebruik: feest +20%, fotoshoot +50%, vaste wekelijkse boeking −15%. De verhuurder kiest zelf de prijs; "Neem over" vult het advies in. Dezelfde tabel staat in het businessplan.
+- **Afbieden zoals bij Vinted**: de verhuurder kiest of bieden mag en het laagste bod (standaard 70% van de prijs). De huurder doet een bod, de verhuurder aanvaardt, weigert of doet een tegenbod. De huurder aanvaardt het tegenbod, weigert het of doet een nieuw bod, en zo verder tot er een akkoord is. Elk bod kan een berichtje bevatten; het hele prijsgesprek staat als chat bij de boeking. Een bod vervalt na 24 uur. De commissie wordt berekend op de afgesproken prijs.
+
+## Beheer: alles zelf instellen
+
+In **Beheer** (#/beheer) stel je in:
+- de **commissie** aan beide kanten (servicekost huurder en commissie verhuurder), met een simulatie;
+- de **richtprijzen**: prijs per uur per type en oppervlakte, toeslagen voor voorzieningen en per gebruik ("Terug naar businessplan" zet ze terug);
+- het **businessplan**: aantal ruimtes, boekingen, gemiddelde huur en alle kosten per jaar. De pagina Verdienmodel rekent omzet, resultaat, belastingen en scenario's meteen opnieuw uit.
+
+Deze instellingen blijven bewaard als je "Demo-data herstellen" klikt.
+
+## Demo voor de pitch (5 minuten)
+
+1. Open unlocked en klik bovenaan op **Ruimte verhuren**. Log in met je eigen naam en een e-mailadres (bv. thomas@demo.be).
+2. Vul de ruimte in: titel, type (bv. tuin), gemeente, oppervlakte. Toon het **prijsadvies** en klik "Neem over" of kies zelf een prijs (bv. € 14). Vink aan wat mag, zet bieden aan en klik op opslaan.
+3. Klik rechtsboven op je naam > **Wissel van account** en kies een demo-account (bv. Koen Janssens).
+4. Open je nieuwe ruimte via Zoeken, kies datum en uren, vink **Ik wil een bod doen** aan, bied bv. € 10 en schrijf een berichtje. Klik "Bod uitbrengen".
+5. Wissel terug naar je eigen account > Mijn boekingen > **Als verhuurder**. Je ziet het bod als chat. Klik **Tegenbod**, bv. € 12,50 met een berichtje.
+6. Wissel naar Koen > Mijn boekingen. Koen kan het tegenbod aanvaarden of een **nieuw bod** doen (bv. € 11,50).
+7. Wissel terug en klik **Bod aanvaarden**. De chat toont "Akkoord" en je ziet wat jij ontvangt en wat unlocked verdient.
+8. Sluit af op **Verdienmodel** onderaan de site.
+
+## Prijzen en commissie (volgens het businessplan)
+
+De prijslogica volgt het businessplan en is erop gericht dat huren betaalbaar blijft. Alles is instelbaar in Beheer.
+
+| Instelling | Standaard |
+|---|---|
+| Model | Gesplitst (vast gekozen): huurder + verhuurder betalen |
+| Servicekost huurder | 10% van de huur, minimum € 2 (beslissing 29 nov 2026) |
+| Commissie verhuurder | 10% |
+| Borg | optioneel: geen, € 25, € 50, € 75 of € 100 (advies: tuin geen, living € 25–50, werkplaats of feestruimte € 50–100). Vastgehouden bij bevestiging, 48 uur na de boeking vrijgegeven. Binnen die 48 uur kan de verhuurder schade of een vuile ruimte melden met foto's; unlocked beslist. Schade boven de borg: collectieve verzekering. Geen schadefonds meer. |
+| Dagprijs | een boeking rekent nooit meer dan 6 uur huur aan |
+| Verenigingsabonnement | € 49 per jaar, dan geen servicekost (demo, zonder betaling) |
+| Btw op servicekost | 0% (zet op 21% als je btw apart wil tonen) |
+
+Richtprijzen per uur (getoond bij elke ruimte, met een waarschuwing als een verhuurder er boven gaat):
+
+| Ruimte | Richtprijs | Voorbeeld | Huurder betaalt | Verhuurder krijgt |
+|---|---|---|---|---|
+| Tuin | € 8 tot € 15 | 3 uur × € 12 | € 39,60 | € 32,40 |
+| Living, kelder, zolder, keuken, kantoor | € 10 tot € 20 | 4 uur × € 16 | € 70,40 | € 57,60 |
+| Werkplaats of atelier | € 12 tot € 25 | 4 uur × € 18 | € 79,20 | € 64,80 |
+| Garage, loods, zaaltje | € 20 tot € 40 | 5 uur × € 25 | € 137,50 | € 112,50 |
+
+De prijs wordt bij het boeken vastgelegd, dus wijzigingen gelden enkel voor nieuwe boekingen. Had je de site al eerder gestart? Klik dan in Beheer op "Demo-data herstellen" om de voorbeeldruimtes met de nieuwe prijzen te laden.
+
+## Huisstijl
+
+Logo en kleuren komen uit het aangeleverde unlocked-logo. Het logo staat als SVG in `public/logo.svg` (header en footer) en `public/favicon.svg` (tabblad-icoon, het sleutelgat).
+
+| Kleur | Hex | Gebruik |
+|---|---|---|
+| Creme | `#F3EADB` | achtergrond, menubalk |
+| Donkerrood | `#8E2A22` | logo, knoppen, links, titels |
+| Oranje | `#E2531B` | sleutelgat, accenten, "direct boeken" |
+
+De kleuren staan bovenaan in `public/styles.css` als variabelen, dus aanpassen gebeurt op één plek.
+
+## Opslag
+
+Alle data staat in `data/db.json` (wordt bij de eerste start aangemaakt uit `data/seed.json`). Verwijder `db.json` of gebruik "Demo-data herstellen" om opnieuw te beginnen. Geüploade foto's komen in `public/uploads/`.
+
+## Nog niet in dit prototype
+
+Echte betalingen (bv. Stripe/Mollie met uitbetaling aan verhuurders), echte accounts met wachtwoord, e-mailmeldingen, kaart, berichten tussen huurder en verhuurder, en een echte pre-autorisatie van de borg via de betaalprovider.

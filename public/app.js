@@ -536,8 +536,28 @@ async function pageAdmin() {
     <p class="note">Pas de cijfers aan en de pagina <a href="#/verdienmodel">Verdienmodel & businessplan</a> rekent alles opnieuw uit, met de commissie van hierboven.</p>
     <form id="pf"><table class="list money planedit"><tr><th></th>${s.plan.years.map(y => `<th>${y}</th>`).join('')}</tr>
       ${[['spaces', 'Actieve ruimtes'], ['bookings', 'Boekingen'], ['avgRent', 'Gemiddelde huur per boeking (€)']].map(([kk, lbl]) => `<tr><td>${lbl}</td>${s.plan[kk].map((v, i) => `<td><input type="number" min="0" data-p="${kk}" data-i="${i}" value="${v}"></td>`).join('')}</tr>`).join('')}
-      <tr><th colspan="4">Kosten (€ per jaar, exclusief btw)</th></tr>
+    </table>
+    <h3 style="margin-top:20px">Personeel</h3>
+    <p class="note">Per jaar het aantal personen en het nettoloon per maand. Het bruto loon en de loonkost voor de BV worden automatisch berekend en komen in de kosten hieronder. Nettoloon 0 = onbezoldigd (bv. in bijberoep).</p>
+    <div class="tablewrap"><table class="list staffedit"><tr><th>Wie</th><th>Statuut</th>${s.plan.years.map(y => `<th>${y}<br><small>aantal · netto/maand</small></th>`).join('')}<th></th></tr>
+      ${s.plan.staff.rows.map((r, j) => `<tr><td><input data-sr="${j}" data-sf="name" value="${esc(r.name)}"></td>
+        <td><select data-sr="${j}" data-sf="status">${Object.entries(STATUS_LABEL_STAFF).map(([k2, v]) => `<option value="${k2}" ${r.status === k2 ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+        ${[0, 1, 2].map(i => `<td class="nowrap"><input type="number" min="0" step="1" class="cnt" data-sr="${j}" data-sf="count" data-i="${i}" value="${r.count[i]}"> × € <input type="number" min="0" step="50" data-sr="${j}" data-sf="net" data-i="${i}" value="${r.net[i]}"><div class="meta" data-staffcalc="${j}-${i}"></div></td>`).join('')}
+        <td><button type="button" class="linkbtn" data-delrow="${j}" title="Rij verwijderen">✕</button></td></tr>`).join('')}
+    </table></div>
+    <button type="button" class="btn small secondary" id="addStaff">+ Rij toevoegen</button>
+    <details class="factors"><summary>Rekenregels loonkost</summary><div class="three" style="margin-top:10px">
+      <label class="field"><span>Bediende: bruto = netto ×</span><input type="number" step="0.01" data-fac="bediende.netToGross" value="${s.plan.staff.factors.bediende.netToGross}"></label>
+      <label class="field"><span>Bediende: maanden loon per jaar (incl. vakantiegeld, 13de maand)</span><input type="number" step="0.01" data-fac="bediende.months" value="${s.plan.staff.factors.bediende.months}"></label>
+      <label class="field"><span>Bediende: RSZ werkgever (%)</span><input type="number" step="0.1" data-fac="bediende.employerPct" value="${s.plan.staff.factors.bediende.employerPct}"></label>
+      <label class="field"><span>Bestuurder: bruto bezoldiging = netto ×</span><input type="number" step="0.01" data-fac="bestuurder.netToGross" value="${s.plan.staff.factors.bestuurder.netToGross}"></label>
+      <label class="field"><span>Bestuurder: maanden per jaar</span><input type="number" step="0.01" data-fac="bestuurder.months" value="${s.plan.staff.factors.bestuurder.months}"></label>
+      <label class="field"><span>Bestuurder: sociale bijdragen (% van bruto)</span><input type="number" step="0.1" data-fac="bestuurder.socialPct" value="${s.plan.staff.factors.bestuurder.socialPct}"></label>
+      <label class="field"><span>Onbezoldigde bestuurder: sociale bijdrage per persoon per jaar (€)</span><input type="number" step="10" data-fac="bestuurder.minSocial" value="${s.plan.staff.factors.bestuurder.minSocial}"></label>
+    </div></details>
+    <table class="list money planedit"><tr><th colspan="4">Kosten (€ per jaar, exclusief btw)</th></tr>
       ${s.plan.costs.map((c, n) => `<tr class="cat"><td>${n + 1}. ${esc(c.name)}</td>${[0, 1, 2].map(i => `<td data-total="${c.key}" data-i="${i}"></td>`).join('')}</tr>
+        <tbody data-staffitems="${c.key}"></tbody>
         ${c.items.map((it, j) => `<tr class="sub"><td>${esc(it.name)}</td>${it.values.map((v, i) => `<td><input type="number" step="10" data-c="${c.key}" data-j="${j}" data-i="${i}" value="${v}"></td>`).join('')}</tr>`).join('')}`).join('')}
       <tr class="total"><td>Totaal kosten</td>${[0, 1, 2].map(i => `<td data-sum="${i}"></td>`).join('')}</tr>
     </table>
@@ -562,16 +582,23 @@ async function pageAdmin() {
     af.querySelectorAll('[data-k]').forEach(x => { a[x.dataset.k][x.dataset.a] = Number(x.value); }); return a; };
   const readPlan = () => { const p = JSON.parse(JSON.stringify(state.meta.settings.plan));
     pf.querySelectorAll('[data-p]').forEach(x => { p[x.dataset.p][x.dataset.i] = Number(x.value) || 0; });
-    pf.querySelectorAll('[data-c]').forEach(x => { p.costs.find(c => c.key === x.dataset.c).items[x.dataset.j].values[x.dataset.i] = Number(x.value) || 0; }); return p; };
+    pf.querySelectorAll('[data-c]').forEach(x => { p.costs.find(c => c.key === x.dataset.c).items[x.dataset.j].values[x.dataset.i] = Number(x.value) || 0; });
+    pf.querySelectorAll('[data-sr]').forEach(x => { const r = p.staff.rows[x.dataset.sr]; if (x.dataset.i !== undefined) r[x.dataset.sf][x.dataset.i] = Number(x.value) || 0; else r[x.dataset.sf] = x.value; });
+    pf.querySelectorAll('[data-fac]').forEach(x => { const [a, b] = x.dataset.fac.split('.'); p.staff.factors[a][b] = Number(x.value) || 0; }); return p; };
   const planSim = () => { const d = Object.fromEntries(new FormData(f)); const c = computePlan({ ...state.meta.settings, guestFeePct: d.guestFeePct, hostFeePct: d.hostFeePct, plan: readPlan() });
-    const sumOf = (cc, i) => cc.items.reduce((a, it) => a + it.values[i], 0); const P2 = readPlan();
-    pf.querySelectorAll('[data-total]').forEach(td => { td.textContent = eur(sumOf(P2.costs.find(x => x.key === td.dataset.total), td.dataset.i)).replace(',00', ''); });
-    pf.querySelectorAll('[data-sum]').forEach(td => { td.textContent = eur(P2.costs.reduce((a, cc) => a + sumOf(cc, td.dataset.sum), 0)).replace(',00', ''); });
+    const e0 = v => eur(v).replace(',00', '');
+    pf.querySelectorAll('[data-total]').forEach(td => { td.textContent = e0(c.costs.find(x => x.key === td.dataset.total).values[td.dataset.i]); });
+    pf.querySelectorAll('[data-sum]').forEach(td => { td.textContent = e0(c.kosten[td.dataset.sum]); });
+    pf.querySelectorAll('[data-staffitems]').forEach(tb => { tb.innerHTML = c.costs.find(x => x.key === tb.dataset.staffitems).items.filter(it => it.staff).map(it => `<tr class="sub auto"><td>${esc(it.name)} <span class="meta">(uit personeel)</span></td>${it.values.map(v => `<td>${e0(v)}</td>`).join('')}</tr>`).join(''); });
+    (c.staff || []).forEach((r, j) => r.y.forEach((x, i) => { const el = pf.querySelector(`[data-staffcalc="${j}-${i}"]`); if (el) el.textContent = r.count[i] ? (r.net[i] ? `≈ ${e0(Math.round(x.gross))} bruto · kost ${e0(x.loon + x.sociaal)}/jaar` : `onbezoldigd · ${e0(x.sociaal)}/jaar soc. bijdragen`) : ''; }));
     pf.querySelector('#planSim').innerHTML = `Met ${c.pct}% commissie: ${c.P.years.map((y, i) => `<b>${y}</b> omzet ${eur(c.omzet[i])}, resultaat na belastingen <b>${eur(c.na[i])}</b>`).join(' · ')}`; };
   pf.oninput = planSim; f.addEventListener('input', planSim); planSim();
   const saveSettings = async (body, msg) => { try { state.meta.settings = await api('/admin/settings', { method: 'PUT', body }); state.meta = await api('/meta'); toast(msg); pageAdmin(); } catch (err) { toast(err.message, true); } };
   af.onsubmit = e => { e.preventDefault(); saveSettings({ advice: readAdvice() }, 'Richtprijzen opgeslagen.'); };
   pf.onsubmit = e => { e.preventDefault(); saveSettings({ plan: readPlan() }, 'Plancijfers opgeslagen.'); };
+  pf.addEventListener('change', planSim);
+  pf.querySelector('#addStaff').onclick = () => { const p = readPlan(); p.staff.rows.push({ name: 'Nieuwe medewerker', status: 'bediende', count: [0, 0, 1], net: [0, 0, 2100] }); saveSettings({ plan: p }, 'Rij toegevoegd.'); };
+  pf.querySelectorAll('[data-delrow]').forEach(b => b.onclick = () => { const p = readPlan(); p.staff.rows.splice(Number(b.dataset.delrow), 1); saveSettings({ plan: p }, 'Rij verwijderd.'); });
   $app.querySelector('#resetAdvice').onclick = () => saveSettings({ resetAdvice: true }, 'Richtprijzen hersteld.');
   $app.querySelector('#resetPlan').onclick = () => saveSettings({ resetPlan: true }, 'Plancijfers hersteld.');
   f.onsubmit = async e => { e.preventDefault(); try { state.meta.settings = await api('/admin/settings', { method: 'PUT', body: Object.fromEntries(new FormData(f)) }); toast('Instellingen opgeslagen.'); } catch (err) { toast(err.message, true); } };

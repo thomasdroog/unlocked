@@ -24,7 +24,7 @@ function migrate() {
   // beslissing 29 nov 2026: standaard 10% huurder + 10% verhuurder (eenmalig omzetten, daarna vrij instelbaar)
   if (db.settings && !db.settings.feeRev2) { db.settings.guestFeePct = 10; db.settings.hostFeePct = 10; db.settings.feeRev2 = true; }
   if (db.settings && !db.settings.adviceRev2) { delete db.settings.advice; db.settings.adviceRev2 = true; } // nieuwe richtprijzentabel van de groep
-  if (db.settings && !db.settings.planRev5) { delete db.settings.plan; db.settings.planRev2 = db.settings.planRev3 = db.settings.planRev4 = db.settings.planRev5 = true; } // plancijfers herrekend voor 10% + 10%
+  if (db.settings && !db.settings.planRev6) { delete db.settings.plan; db.settings.planRev2 = db.settings.planRev3 = db.settings.planRev4 = db.settings.planRev5 = db.settings.planRev6 = true; } // plancijfers herrekend voor 10% + 10%
   const seed = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
   db.settings = { ...DEFAULT_SETTINGS, ...db.settings, feeModel: 'split' };
   for (const k of ['maxDeposit', 'depositReleaseHours']) delete db.settings[k]; // borg vervallen (29/11/2026)
@@ -82,13 +82,9 @@ const DEFAULT_PLAN = {
       { name: 'Sociaal secretariaat en preventiedienst', values: [0, 0, 900] },
       { name: 'Bankkosten', values: [0, 300, 500] },
     ] },
-    { key: 'personeel', name: 'Personeel (lonen)', items: [
-      { name: 'Bezoldiging oprichters (onbezoldigd 2027–2028, vanaf 2029 € 2.500 per maand)', values: [0, 0, 60000] },
-      { name: 'Bediende', values: [0, 0, 41760] },
-    ] },
-    { key: 'sociaal', name: 'Sociale bijdragen', items: [
-      { name: 'Oprichters (minimumbijdrage hoofdberoep, 2027 starterstarief)', values: [3810, 7370, 12730] },
-      { name: 'RSZ werkgever bediende', values: [0, 0, 10440] },
+    // personeel en sociale bijdragen worden berekend uit 'staff' hieronder (instelbaar in Beheer)
+    { key: 'personeel', name: 'Personeel (lonen)', items: [] },
+    { key: 'sociaal', name: 'Sociale bijdragen en werkgeverslasten', items: [
       { name: 'Vermindering eerste aanwerving', values: [0, 0, -8000] },
     ] },
     { key: 'verzekering', name: 'Verzekeringen', items: [
@@ -131,6 +127,17 @@ const DEFAULT_PLAN = {
     ] },
   ],
   taxLow: 20, taxHigh: 25, taxThreshold: 100000,
+  // personeel per jaar: aantal personen en nettoloon per maand; statuut bepaalt hoe bruto en loonkost berekend worden
+  staff: {
+    rows: [
+      { name: 'Oprichters', status: 'bestuurder', count: [2, 2, 2], net: [0, 2100, 2100] },
+      { name: 'Medewerkers', status: 'bediende', count: [0, 0, 2], net: [0, 0, 2100] },
+    ],
+    factors: {
+      bediende: { netToGross: 1.5, months: 13.92, employerPct: 27 },
+      bestuurder: { netToGross: 1.75, months: 12, socialPct: 20.5, minSocial: 1905 },
+    },
+  },
 };
 // richtprijzen (tabel van de groep, instelbaar in Beheer): prijs per uur volgens oppervlakte en soort ruimte
 // sizes = bovengrenzen in m² (laatste rij is "groter dan"), prices[soort][rij]
@@ -159,12 +166,26 @@ function guessKind(l) {
   return 'onverwarmd';
 }
 const num = (v, d = 0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
+function cleanStaff(b, old) {
+  if (!b) return old;
+  const pos3 = (a, o) => [0, 1, 2].map(i => Math.max(0, num(a?.[i], o?.[i] || 0)));
+  const rows = (Array.isArray(b.rows) ? b.rows : old.rows).slice(0, 10).map(r => ({
+    name: String(r.name || 'Personeel').trim().slice(0, 40) || 'Personeel', status: ['bediende', 'bestuurder'].includes(r.status) ? r.status : 'bediende',
+    count: pos3(r.count, []).map(Math.round), net: pos3(r.net, []),
+  }));
+  const f = b.factors || {}, of = old.factors;
+  return { rows, factors: {
+    bediende: { netToGross: num(f.bediende?.netToGross, of.bediende.netToGross), months: num(f.bediende?.months, of.bediende.months), employerPct: num(f.bediende?.employerPct, of.bediende.employerPct) },
+    bestuurder: { netToGross: num(f.bestuurder?.netToGross, of.bestuurder.netToGross), months: num(f.bestuurder?.months, of.bestuurder.months), socialPct: num(f.bestuurder?.socialPct, of.bestuurder.socialPct), minSocial: num(f.bestuurder?.minSocial, of.bestuurder.minSocial) },
+  } };
+}
 function cleanPlan(b, old) {
   const arr3 = (a, o) => [0, 1, 2].map(i => Math.max(0, Math.round(num(a?.[i], o[i]))));
   return {
     years: arr3(b.years, old.years), spaces: arr3(b.spaces, old.spaces), bookings: arr3(b.bookings, old.bookings), avgRent: arr3(b.avgRent, old.avgRent),
     costs: old.costs.map(c => { const n = (b.costs || []).find(x => x.key === c.key); return { ...c, items: c.items.map((it, j) => ({ ...it, values: [0, 1, 2].map(i => Math.round(num(n?.items?.[j]?.values?.[i], it.values[i]))) })) }; }),
     taxLow: num(b.taxLow, old.taxLow), taxHigh: num(b.taxHigh, old.taxHigh), taxThreshold: num(b.taxThreshold, old.taxThreshold),
+    staff: cleanStaff(b.staff, old.staff || DEFAULT_PLAN.staff),
   };
 }
 function cleanAdvice(b, old) {

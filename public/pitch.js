@@ -4,6 +4,22 @@ const PLAN_DOC = 'https://claude.ai/artifact/8n9nekqKoow6hKbJK2H1XF';
 const SCHEMA_SVG = true; // schema-afbeelding public/verdienmodel.svg (zonder borg)
 const r10 = n => Math.round(n / 10) * 10;
 // rekent het hele plan uit met de instellingen uit Beheer (commissie, groei, kosten)
+// loonkost per jaar uit het personeel (aantal, nettoloon per maand, statuut)
+const STATUS_LABEL_STAFF = { bediende: 'Bediende (werknemer)', bestuurder: 'Zelfstandig bestuurder' };
+function staffRow(r, F, i) {
+  const n = r.count[i] || 0, net = r.net[i] || 0;
+  if (!n) return { gross: 0, loon: 0, sociaal: 0 };
+  if (r.status === 'bestuurder') {
+    const f = F.bestuurder; const gross = net * f.netToGross; const loon = n * gross * f.months;
+    return { gross, loon: Math.round(loon), sociaal: Math.round(net ? loon * f.socialPct / 100 : n * f.minSocial) };
+  }
+  const f = F.bediende; const gross = net * f.netToGross; const loon = n * gross * f.months;
+  return { gross, loon: Math.round(loon), sociaal: Math.round(loon * f.employerPct / 100) };
+}
+function computeStaff(P) {
+  const st = P.staff; if (!st) return null;
+  return st.rows.map(r => ({ ...r, y: [0, 1, 2].map(i => staffRow(r, st.factors, i)) }));
+}
 function computePlan(s, factor = 1) {
   const P = s.plan; const pct = (Number(s.guestFeePct) || 0) + (Number(s.hostFeePct) || 0);
   const yrs = [0, 1, 2];
@@ -11,14 +27,17 @@ function computePlan(s, factor = 1) {
   const volume = yrs.map(i => bookings[i] * P.avgRent[i]);
   const omzet = yrs.map(i => Math.round(volume[i] * pct / 100));
   // kosten per categorie = som van de deelposten; posten per boeking schalen mee met het aantal boekingen
-  const costs = P.costs.map(c => { const items = (c.items || [{ name: c.name, values: c.values, variable: c.variable }]).map(it => ({ ...it, values: it.values.map(v => Math.round(v * (it.variable ? factor : 1))) }));
+  const staff = computeStaff(P);
+  const staffItems = { personeel: staff ? staff.map(r => ({ name: `${r.name} (${STATUS_LABEL_STAFF[r.status].toLowerCase()})`, values: r.y.map(x => x.loon), staff: true })) : [],
+    sociaal: staff ? staff.map(r => ({ name: `${r.name}: ${r.status === 'bestuurder' ? 'sociale bijdragen zelfstandige' : 'RSZ werkgever'}`, values: r.y.map(x => x.sociaal), staff: true })) : [] };
+  const costs = P.costs.map(c => { const items = [...(staffItems[c.key] || []), ...(c.items || [{ name: c.name, values: c.values, variable: c.variable }])].map(it => ({ ...it, values: it.values.map(v => Math.round(v * (it.variable ? factor : 1))) }));
     return { ...c, items, values: yrs.map(i => items.reduce((a, it) => a + it.values[i], 0)) }; });
   const kosten = yrs.map(i => costs.reduce((a, c) => a + c.values[i], 0));
   const voor = yrs.map(i => omzet[i] - kosten[i]);
   let carry = 0; const tax = yrs.map(i => { const t = voor[i] + carry; if (t <= 0) { carry = t; return 0; } carry = 0; return r10(P.taxLow / 100 * Math.min(t, P.taxThreshold) + P.taxHigh / 100 * Math.max(0, t - P.taxThreshold)); });
   const na = yrs.map(i => voor[i] - tax[i]);
   const cum = na.map((_, i) => na.slice(0, i + 1).reduce((a, b) => a + b, 0));
-  return { P, pct, bookings, volume, omzet, costs, kosten, voor, tax, na, cum };
+  return { P, pct, bookings, volume, omzet, costs, kosten, voor, tax, na, cum, staff };
 }
 const k = n => (n < 0 ? '−' : '') + '€ ' + Math.abs(n).toLocaleString('nl-BE');
 const ks = n => (n > 0 ? '+' : '') + k(n);
@@ -131,11 +150,9 @@ function pagePitch() {
 
   <div class="panel"><h2>Personeel</h2>
     <table class="list"><tr><th>Jaar</th><th>Wie</th><th>Kost</th></tr>
-      <tr><td>2027</td><td>2 oprichters, onbezoldigd. Thomas bouwt de website. Enkel de sociale bijdragen van de oprichters (starterstarief).</td><td>${k(staff(0))}</td></tr>
-      <tr><td>2028</td><td>2 oprichters, nog onbezoldigd. Enkel hun sociale bijdragen als zelfstandige in hoofdberoep.</td><td>${k(staff(1))}</td></tr>
-      <tr><td>2029</td><td>2 oprichters aan € 2.500 per maand en 1 bediende (€ 3.000 bruto per maand) voor support en verenigingen</td><td>${k(staff(2))}</td></tr>
+      ${c.P.years.map((y, i) => `<tr><td>${y}</td><td>${(c.staff || []).filter(r => r.count[i]).map(r => `${r.count[i]} × ${esc(r.name.toLowerCase())} (${STATUS_LABEL_STAFF[r.status].toLowerCase()}), ${r.net[i] ? `${eur(r.net[i]).replace(',00', '')} netto per maand (≈ ${eur(Math.round(r.y[i].gross)).replace(',00', '')} bruto)` : 'onbezoldigd'}`).join('<br>') || 'Niemand in dienst'}</td><td>${k(staff(i))}</td></tr>`).join('')}
     </table>
-    <p class="note">Lonen plus sociale bijdragen (sociaal statuut van de oprichters, RSZ werkgever voor de bediende, min de vermindering voor de eerste aanwerving). Details staan in de kostentabel hierboven.</p>
+    <p class="note">Kost = lonen plus sociale bijdragen (zelfstandige bestuurders) of RSZ werkgever (bedienden), min de vermindering voor de eerste aanwerving. Aantal personen en nettoloon zijn instelbaar in Beheer.</p>
   </div>
 
   <div class="panel"><h2>Scenario's voor 2029</h2>

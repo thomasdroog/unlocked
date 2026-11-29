@@ -503,17 +503,17 @@ async function pageAdmin() {
   <div class="panel"><h2>Commissiemodel</h2>
     <p class="note">Wijzigingen gelden voor nieuwe boekingen. Bestaande boekingen houden de prijs van het moment van boeken.</p>
     <form id="sf">
-      <p><b>Gekozen model: gesplitst.</b> De huurder betaalt ${s.guestFeePct}% servicekost bovenop de huur, de verhuurder betaalt ${s.hostFeePct}% commissie. Samen ${s.guestFeePct + s.hostFeePct}% per boeking. <a href="#/verdienmodel">Bekijk het verdienmodel en businessplan</a>.</p>
+      <p><b>Gekozen model: gesplitst.</b> De huurder betaalt ${s.guestFeePct}% commissie bovenop de huur (op de factuur heet dat "servicekosten"), de verhuurder betaalt ${s.hostFeePct}% commissie. Samen ${s.guestFeePct + s.hostFeePct}% per boeking. <a href="#/verdienmodel">Bekijk het verdienmodel en businessplan</a>.</p>
       <input type="hidden" name="feeModel" value="split">
       <div class="three" style="margin-top:12px">
-        <label class="field"><span>Servicekost huurder (%)</span><input type="number" step="0.1" min="0" name="guestFeePct" value="${s.guestFeePct}"></label>
+        <label class="field"><span>Commissie huurder (%)</span><input type="number" step="0.1" min="0" name="guestFeePct" value="${s.guestFeePct}"></label>
         <label class="field"><span>Commissie verhuurder (%)</span><input type="number" step="0.1" min="0" name="hostFeePct" value="${s.hostFeePct}"></label>
-        <label class="field"><span>Minimum servicekost huurder (€)</span><input type="number" step="0.5" min="0" name="guestFeeMin" value="${s.guestFeeMin}"></label>
+        <label class="field"><span>Minimum commissie huurder (€ per boeking)</span><input type="number" step="0.5" min="0" name="guestFeeMin" value="${s.guestFeeMin}"></label>
         <label class="field"><span>Schadepot vergoedt max. (€ per boeking)</span><input type="number" step="10" min="0" name="damageCoverMax" value="${s.damageCoverMax || 250}"></label>
         <label class="field"><span>Schade melden tot (uur na de boeking)</span><input type="number" step="1" min="1" name="damageReportHours" value="${s.damageReportHours || 48}"></label>
         <label class="field"><span>Dagprijs: max. aangerekende uren</span><input type="number" step="1" min="0" name="maxBilledHours" value="${s.maxBilledHours}"></label>
         <label class="field"><span>Verenigingsabonnement (€ per jaar)</span><input type="number" step="1" min="0" name="clubPrice" value="${s.clubPrice}"></label>
-        <label class="field"><span>Btw op servicekost huurder (%)</span><input type="number" step="1" min="0" name="vatOnFeesPct" value="${s.vatOnFeesPct}"></label>
+        <input type="hidden" name="vatOnFeesPct" value="${s.vatOnFeesPct}">
       </div>
       <div id="sim" class="busy" style="background:var(--brand-soft)"></div>
       <button class="btn">Opslaan</button>

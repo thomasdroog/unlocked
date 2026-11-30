@@ -70,6 +70,10 @@ html = html.replace('lokaal prototype', 'online demo, je gegevens blijven in dez
 // nieuwe versie = nieuwe bestandsnamen voor de browser, zodat niemand een oude versie uit de cache te zien krijgt
 const ver = (process.env.GITHUB_SHA || String(Date.now())).slice(0, 8);
 html = html.replace(/(src|href)="(styles\.css|local-api\.js|pitch\.js|presentatie\.js|app\.js)"/g, `$1="$2?v=${ver}"`);
+// ook logo's, slides en schema's krijgen het versienummer, anders toont de browser oude afbeeldingen
+const bust = t => t.replace(/((?:slides\/[\w-]+|logo|verdienmodel|favicon)\.svg)(?![?\w])/g, `$1?v=${ver}`);
+html = bust(html);
+for (const f of ['presentatie.js', 'pitch.js', 'app.js', 'slides/11.svg']) { const fp = path.join(OUT, f); fs.writeFileSync(fp, bust(fs.readFileSync(fp, 'utf8'))); }
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 console.log('Statische site gebouwd in _site/');

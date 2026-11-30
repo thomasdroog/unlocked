@@ -28,11 +28,7 @@ function pagePresentation(arg) {
   $app.innerHTML = `<div class="deck" id="deck">
     <div class="stage" id="stage">
       ${DECK.map((s, i) => `<section class="slide" data-i="${i}"${s.bg ? ` style="background:${s.bg}"` : ''} aria-label="Slide ${i + 1}: ${esc(s.title)}">${s.img ? `<div class="vslide" data-src="${s.img}" role="img" aria-label="${esc(s.title)}"></div>`
-        : s.demo ? `<div class="demo-slide"><div class="demo-bar">
-            <div class="demo-title"><img src="logo.svg" alt="unlocked"><span>LIVE DEMO</span></div>
-            <ol class="demo-steps"><li>Zoek een ruimte voor je matchavond</li><li>Doe een bod, zoals op Vinted</li><li>Chat: de verhuurder aanvaardt of weigert</li></ol>
-            <div class="demo-tools"><button class="btn small secondary" id="demoReset" title="Wist de demo-boekingen en begint opnieuw">↺ Opnieuw</button><a class="btn small secondary" href="${site}?demo=1${DEMO_START}" target="_blank" rel="noopener" title="Open de demo in een nieuw tabblad">↗</a></div></div>
-            <iframe id="demoFrame" title="Live demo van unlocked" data-src="${site}?demo=1${DEMO_START}"></iframe></div>`
+        : s.demo ? `<div class="demo-slide"><iframe id="demoFrame" title="Live demo van unlocked" data-src="${site}?demo=1${DEMO_START}"></iframe></div>`
         : `<div class="end-slide"><div><img src="logo.svg" alt="unlocked" class="end-logo"><h2>Probeer het zelf</h2>
             <p>Zoek een ruimte, doe een bod of zet je eigen restruimte online.</p><p class="end-url">thomasdroog.github.io/unlocked</p>
             <p class="end-names">Aline Lemage · Phebe Snoeckx · Sterre Lenaerts · Alexander Dvalishvili · Thomas Droog</p></div>
@@ -59,7 +55,6 @@ function pagePresentation(arg) {
   deck.querySelector('#dNext').onclick = () => go(1);
   deck.querySelector('#dFull').onclick = full;
   deck.querySelectorAll('.vslide').forEach(v => v.onclick = e => go(e.offsetX < v.clientWidth / 3 ? -1 : 1));
-  deck.querySelector('#demoReset').onclick = () => startDemo(true);
   if (deckKeys) document.removeEventListener('keydown', deckKeys);
   deckKeys = e => {
     if (!document.body.classList.contains('presenting')) return document.removeEventListener('keydown', deckKeys);

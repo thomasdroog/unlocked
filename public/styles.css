@@ -367,11 +367,11 @@ body.presenting main{max-width:none;padding:0}
 .ps-btn:hover{background:var(--accent-dark)}
 .cats{display:flex;gap:30px;overflow-x:auto;margin:26px 0 0;padding:0 2px;border-bottom:1px solid var(--line);scrollbar-width:none}
 .cats::-webkit-scrollbar{display:none}
-.cat{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 12px;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--muted);font-size:.8rem;font-weight:600;cursor:pointer;opacity:.8;white-space:nowrap}
-.cat span{font-size:1.45rem;line-height:1;filter:grayscale(.35)}
-.cat:hover{opacity:1;color:var(--ink);border-bottom-color:var(--line)}
-.cat.active{opacity:1;color:var(--ink);border-bottom-color:var(--ink)}
-.cat.active span{filter:none}
+.cats .cat{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 12px;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--muted);font-size:.8rem;font-weight:600;cursor:pointer;opacity:.8;white-space:nowrap}
+.cats .cat span{font-size:1.45rem;line-height:1;filter:grayscale(.35)}
+.cats .cat:hover{opacity:1;color:var(--ink);border-bottom-color:var(--line)}
+.cats .cat.active{opacity:1;color:var(--ink);border-bottom-color:var(--ink)}
+.cats .cat.active span{filter:none}
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.82fr);gap:28px;align-items:start;margin-top:4px}
 .split-list{min-width:0}
 .split-map{position:sticky;top:76px;height:calc(100vh - 96px);min-height:420px;padding-top:18px}

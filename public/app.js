@@ -144,48 +144,119 @@ function renderUserbox() {
 // ---------- pagina: home / zoeken ----------
 async function pageHome() {
   const m = state.meta;
+  const sel = (name, opts, cur) => `<select name="${name}" id="f_${name}">${opts.map(([v, t]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   $app.innerHTML = `
-  <section class="hero">
+  <section class="home-head">
     <h1>Een plek voor je plan, bij iemand in de buurt.</h1>
-    <p>Huur een living, tuin, werkplaats of kelderbar per uur. Voor je vereniging, een workshop, een verjaardag of om met vrienden de match te kijken. Verhuurders verdienen iets bij met ruimte die anders leeg staat.</p>
-    <form class="searchbar" id="searchForm">
-      <label>Waar of wat<input name="q" placeholder="bv. Gent, beamer, tuin" value="${esc(filters.q)}"></label>
-      <label>Datum<input type="date" name="date" min="${today()}" value="${esc(filters.date)}"></label>
-      <label>Van – tot<span style="display:flex;gap:4px"><select name="start">${timeOptions(filters.start)}</select><select name="end">${timeOptions(filters.end)}</select></span></label>
-      <label>Personen<input type="number" name="guests" min="1" placeholder="aantal" value="${esc(filters.guests)}"></label>
-      <label>Type<select name="type"><option value="">Alle</option>${m.types.map(t => `<option value="${t.id}" ${filters.type === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}</select></label>
-      <button class="btn accent">Zoeken</button>
+    <p class="lead">Huur per uur een living, tuin, werkplaats of kelderbar van mensen uit de buurt.</p>
+    <form class="pillsearch" id="searchForm">
+      <label class="ps-where"><b>Waar</b><input name="q" placeholder="Gemeente of trefwoord" value="${esc(filters.q)}"></label>
+      <label><b>Wanneer</b><input type="date" name="date" min="${today()}" value="${esc(filters.date)}"></label>
+      <label class="ps-hours"><b>Uren</b><span><select name="start" aria-label="Van">${timeOptions(filters.start)}</select><i>–</i><select name="end" aria-label="Tot">${timeOptions(filters.end)}</select></span></label>
+      <label class="ps-who"><b>Wie</b><input type="number" name="guests" min="1" placeholder="Personen" value="${esc(filters.guests)}"></label>
+      <button class="ps-btn" aria-label="Zoeken"><svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><path d="M13 3a10 10 0 0 1 7.9 16.1l7.5 7.5-1.8 1.8-7.5-7.5A10 10 0 1 1 13 3zm0 2.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z" fill="currentColor"/></svg><span>Zoeken</span></button>
     </form>
   </section>
-  <div class="chips" id="occasions">
-    <button class="chip ${!filters.occasion ? 'active' : ''}" data-o="">Alles</button>
-    ${m.occasions.map(o => `<button class="chip ${filters.occasion === o.id ? 'active' : ''}" data-o="${o.id}">${o.icon} ${o.label}</button>`).join('')}
-  </div>
-  <div class="toolbar"><div id="count" class="meta"></div>
-    <div>Max prijs/u <select id="maxPrice"><option value="">geen</option>${[10, 15, 20, 25, 35, 50].map(p => `<option ${String(p) === filters.maxPrice ? 'selected' : ''}>${p}</option>`).join('')}</select>
-    Sorteer <select id="sort"><option value="">Nieuwste</option><option value="prijs" ${filters.sort === 'prijs' ? 'selected' : ''}>Laagste prijs</option><option value="score" ${filters.sort === 'score' ? 'selected' : ''}>Beste score</option><option value="oppervlakte" ${filters.sort === 'oppervlakte' ? 'selected' : ''}>Grootste oppervlakte</option></select></div></div>
-  <div class="grid" id="results"></div>`;
+  <nav class="cats" id="occasions" aria-label="Waarvoor">
+    <button class="cat ${!filters.occasion ? 'active' : ''}" data-o=""><span>🏠</span>Alles</button>
+    ${m.occasions.map(o => `<button class="cat ${filters.occasion === o.id ? 'active' : ''}" data-o="${o.id}"><span>${o.icon}</span>${esc(o.label)}</button>`).join('')}
+  </nav>
+  <div class="split" id="split">
+    <div class="split-list">
+      <div class="toolbar">
+        <div id="count" class="count"></div>
+        <div class="pills">
+          ${sel('type', [['', 'Alle types'], ...m.types.map(t => [t.id, t.label])], filters.type)}
+          ${sel('maxPrice', [['', 'Elke prijs'], ...[10, 15, 20, 25, 35, 50].map(p => [p, `Tot € ${p} / uur`])], filters.maxPrice)}
+          ${sel('sort', [['', 'Nieuwste'], ['prijs', 'Laagste prijs'], ['score', 'Beste score'], ['oppervlakte', 'Grootste oppervlakte']], filters.sort)}
+        </div>
+      </div>
+      <div class="grid" id="results"></div>
+    </div>
+    <div class="split-map"><div id="map" class="map" aria-label="Kaart met de ruimtes"></div></div>
+    <button class="maptoggle" id="mapToggle" type="button">Kaart tonen 🗺️</button>
+  </div>`;
   $app.querySelector('#searchForm').onsubmit = e => { e.preventDefault(); Object.assign(filters, Object.fromEntries(new FormData(e.target))); loadResults(); };
-  $app.querySelectorAll('#occasions .chip').forEach(c => c.onclick = () => { filters.occasion = c.dataset.o; $app.querySelectorAll('#occasions .chip').forEach(x => x.classList.toggle('active', x === c)); loadResults(); });
-  $app.querySelector('#sort').onchange = e => { filters.sort = e.target.value; loadResults(); };
-  $app.querySelector('#maxPrice').onchange = e => { filters.maxPrice = e.target.value; loadResults(); };
+  $app.querySelectorAll('#occasions .cat').forEach(c => c.onclick = () => { filters.occasion = c.dataset.o; $app.querySelectorAll('#occasions .cat').forEach(x => x.classList.toggle('active', x === c)); loadResults(); });
+  for (const k of ['type', 'maxPrice', 'sort']) $app.querySelector('#f_' + k).onchange = e => { filters[k] = e.target.value; loadResults(); };
+  const split = $app.querySelector('#split'), tog = $app.querySelector('#mapToggle');
+  tog.onclick = () => { const on = split.classList.toggle('show-map'); tog.textContent = on ? 'Lijst tonen ☰' : 'Kaart tonen 🗺️'; if (homeMap) setTimeout(() => { homeMap.invalidateSize(); fitHomeMap(); }, 50); };
+  initHomeMap();
   loadResults();
+}
+// ---------- kaart (Leaflet + OpenStreetMap, geen sleutel nodig) ----------
+const HASSELT = [50.9307, 5.3378];
+let homeMap = null, homeMarkers = {}, homeList = [];
+function baseTiles(map) {
+  map.attributionControl.setPrefix(false);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19, subdomains: 'abcd', attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'
+  }).addTo(map);
+}
+function initHomeMap() {
+  homeMap = null; homeMarkers = {};
+  const el = document.getElementById('map'); if (!el) return;
+  if (!window.L) { el.innerHTML = '<div class="map-off">De kaart kon niet laden.</div>'; return; }
+  homeMap = L.map(el, { zoomControl: false, scrollWheelZoom: true, attributionControl: true }).setView(HASSELT, 12);
+  L.control.zoom({ position: 'topright' }).addTo(homeMap);
+  baseTiles(homeMap);
+}
+const pricePin = (l, on) => L.divIcon({ className: 'pin-wrap', html: `<span class="pin${on ? ' on' : ''}">${eur(l.pricePerHour).replace(',00', '')}</span>`, iconSize: null, iconAnchor: [28, 16] });
+function miniCard(l) {
+  return `<a class="mini" href="#/ruimte/${l.id}">${thumb(l, 'mini-img')}<div class="mini-body"><div class="row"><b>${esc(l.area && l.area !== 'Centrum' ? l.area + ', ' + l.city : l.city)}</b>${l.rating.avg ? `<span>★ ${l.rating.avg.toFixed(1)}</span>` : ''}</div><div class="meta">${esc(l.title)}</div><div><b>${eur(l.pricePerHour)}</b> / uur</div></div></a>`;
+}
+function fitHomeMap() {
+  const pts = homeList.filter(l => typeof l.lat === 'number').map(l => [l.lat, l.lng]);
+  if (!homeMap) return;
+  // zolang de kaart nog niet helemaal in beeld is (bovenaan de pagina), de pins in het zichtbare deel houden
+  const r = homeMap.getContainer().getBoundingClientRect(), hidden = Math.max(0, Math.min(r.height - 200, r.bottom - innerHeight));
+  if (pts.length > 1) homeMap.fitBounds(pts, { paddingTopLeft: [50, 50], paddingBottomRight: [50, 50 + hidden], maxZoom: 14 });
+  else homeMap.setView(pts[0] || HASSELT, pts.length ? 14 : 12);
+}
+function drawHomeMap(list) {
+  homeList = list; if (!homeMap) return;
+  Object.values(homeMarkers).forEach(mk => mk.remove()); homeMarkers = {};
+  for (const l of list) {
+    if (typeof l.lat !== 'number') continue;
+    const mk = L.marker([l.lat, l.lng], { icon: pricePin(l), riseOnHover: true, keyboard: true, title: l.title }).addTo(homeMap);
+    mk.bindPopup(miniCard(l), { className: 'mini-pop', closeButton: true, minWidth: 260, maxWidth: 260, offset: [0, -10] });
+    mk.on('popupopen', () => mk.setIcon(pricePin(l, true))).on('popupclose', () => mk.setIcon(pricePin(l)));
+    homeMarkers[l.id] = mk;
+  }
+  fitHomeMap();
 }
 async function loadResults() {
   const qs = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString();
   const list = await api('/listings?' + qs);
   const res = document.getElementById('results'); if (!res) return;
-  document.getElementById('count').textContent = `${list.length} ruimte${list.length === 1 ? '' : 's'} gevonden` + (filters.date && filters.start && filters.end ? ` · vrij op ${fmtDate(filters.date)} van ${filters.start} tot ${filters.end}` : '');
+  const near = list.filter(l => /hasselt|kuringen|kiewit|runkst|godsheide|herk|diepenbeek|zonhoven/i.test(l.city + l.area)).length === list.length && list.length;
+  document.getElementById('count').textContent = `${list.length} ruimte${list.length === 1 ? '' : 's'}${near ? ' in en rond Hasselt' : ''}` + (filters.date && filters.start && filters.end ? ` · vrij op ${fmtDate(filters.date)}, ${filters.start}–${filters.end === '23:59' ? '24:00' : filters.end}` : '');
   res.innerHTML = list.length ? list.map(cardHtml).join('') : `<div class="empty" style="grid-column:1/-1">Geen ruimtes gevonden. Probeer andere filters, of <a href="#/plaatsen">verhuur zelf je ruimte</a>.</div>`;
+  drawHomeMap(list);
+  res.querySelectorAll('.card').forEach(c => {
+    const mk = homeMarkers[c.dataset.id], l = list.find(x => x.id === c.dataset.id); if (!mk) return;
+    c.onmouseenter = () => { mk.setIcon(pricePin(l, true)); mk.setZIndexOffset(1000); };
+    c.onmouseleave = () => { if (!mk.isPopupOpen()) mk.setIcon(pricePin(l)); mk.setZIndexOffset(0); };
+  });
 }
 function cardHtml(l) {
-  return `<a class="card" href="#/ruimte/${l.id}">
-    <div style="position:relative">${thumb(l)}<span class="badge">${typeOf(l.type).icon} ${esc(typeOf(l.type).label)}</span>${l.instantBook ? '<span class="badge instant">⚡ Direct boeken</span>' : ''}</div>
+  const place = l.area && l.area !== 'Centrum' ? `${l.area}, ${l.city}` : l.city;
+  return `<a class="card" href="#/ruimte/${l.id}" data-id="${l.id}">
+    <div class="card-img">${thumb(l)}${l.instantBook ? '<span class="badge">⚡ Direct boeken</span>' : ''}</div>
     <div class="card-body">
-      <div class="row"><div class="meta">${esc(l.city)}${l.area ? ' · ' + esc(l.area) : ''}</div>${l.rating.avg ? `<span class="stars">★ ${l.rating.avg.toFixed(1)}</span>` : '<span class="meta">Nieuw</span>'}</div>
-      <p class="card-title">${esc(l.title)}</p>
-      <div class="row"><span class="meta">${l.sizeM2 ? `${l.sizeM2} m²` : `tot ${l.capacity} pers.`}</span><span class="price"><b>${eur(l.pricePerHour)}</b> / uur</span></div>
+      <div class="row"><b class="card-place">${esc(place)}</b>${l.rating.avg ? `<span class="stars">★ ${l.rating.avg.toFixed(1)}</span>` : '<span class="new">Nieuw</span>'}</div>
+      <div class="card-title">${esc(l.title)}</div>
+      <div class="meta">${typeOf(l.type).icon} ${esc(typeOf(l.type).label)}${l.sizeM2 ? ` · ${l.sizeM2} m²` : ''} · tot ${l.capacity} pers.</div>
+      <div class="price"><b>${eur(l.pricePerHour)}</b> per uur</div>
     </div></a>`;
+}
+// kleine kaart op de detailpagina: enkel de buurt, niet het exacte adres
+function listingMap(l) {
+  const el = document.getElementById('lmap'); if (!el || !window.L || typeof l.lat !== 'number') return;
+  const map = L.map(el, { scrollWheelZoom: false, zoomControl: true }).setView([l.lat, l.lng], 14);
+  baseTiles(map);
+  L.circle([l.lat, l.lng], { radius: 450, color: '#E2531B', weight: 2, fillColor: '#E2531B', fillOpacity: .15 }).addTo(map);
+  L.marker([l.lat, l.lng], { icon: L.divIcon({ className: 'pin-wrap', html: `<span class="pin home">${typeOf(l.type).icon}</span>`, iconSize: null, iconAnchor: [20, 20] }), interactive: false }).addTo(map);
 }
 
 // ---------- pagina: detail + boeken ----------
@@ -214,6 +285,7 @@ async function pageListing(id) {
         <ul class="amen plain"><li>🪪 Huurder minstens ${l.minAge || 18} jaar</li>${l.quietFrom ? `<li>🤫 Stil vanaf ${esc(l.quietFrom)}</li>` : ''}</ul>
         ${l.rules ? `<p style="white-space:pre-line">${esc(l.rules)}</p>` : ''}</div>
       <div class="section"><h3>Basisregels van unlocked</h3><p class="note" style="margin-top:0">Deze regels gelden bij elke boeking.</p>${baseRulesHtml()}</div>
+      ${typeof l.lat === 'number' ? `<div class="section"><h3>Waar je zal zijn</h3><p class="meta" style="margin-top:0">${esc(l.area && l.area !== 'Centrum' ? l.area + ', ' + l.city : (l.area ? l.city + ' centrum' : l.city))} · het exacte adres krijg je na je boeking.</p><div id="lmap" class="lmap"></div></div>` : ''}
       <div class="section"><h3>Annulering & bescherming</h3>
         <p class="note">Gratis annuleren tot 48 uur voor de start. Geen borg nodig: unlocked vergoedt schade uit het schadepot (1% van de huur, uit de commissie) tot ${eur(s.damageCoverMax || 250).replace(',00', '')} per boeking, daarboven via een collectieve verzekering.</p></div>
       <div class="section"><h3>Beoordelingen</h3>${l.reviews.length ? l.reviews.map(r => `<div class="review"><div class="row"><b>${esc(r.author)}</b><span class="stars">${'★'.repeat(r.stars)}${'☆'.repeat(5 - r.stars)}</span></div><div class="meta">${fmtDate(r.date)}</div><p style="margin:.4em 0 0">${esc(r.text)}</p></div>`).join('') : '<p class="meta">Nog geen beoordelingen.</p>'}</div>
@@ -242,6 +314,7 @@ async function pageListing(id) {
     </aside>
   </div>`;
   initGallery($app);
+  listingMap(l);
   if (own) return;
   const f = $app.querySelector('#bookForm');
   const offerBox = f.querySelector('#doOffer');

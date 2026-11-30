@@ -256,7 +256,9 @@
       "quietFrom": "22:00",
       "acceptsOffers": true,
       "minOfferPct": 70,
-      "spaceKind": "buiten"
+      "spaceKind": "buiten",
+      "lat": 50.9566,
+      "lng": 5.3462
     },
     {
       "id": "l_kelder",
@@ -271,8 +273,8 @@
       "instantBook": true,
       "title": "Kelderbar met beamer voor matchavonden",
       "type": "kelder",
-      "city": "Gent",
-      "area": "Ledeberg",
+      "city": "Hasselt",
+      "area": "Kuringen",
       "pricePerHour": 15,
       "capacity": 15,
       "sizeM2": 45,
@@ -308,7 +310,9 @@
         "img/ruimtes/kelderbar-3.jpg",
         "img/ruimtes/kelderbar-4.jpg",
         "img/ruimtes/kelderbar-5.jpg"
-      ]
+      ],
+      "lat": 50.9449,
+      "lng": 5.3041
     },
     {
       "id": "l_living",
@@ -323,8 +327,8 @@
       "instantBook": true,
       "title": "Ruime living met open keuken",
       "type": "living",
-      "city": "Leuven",
-      "area": "Centrum",
+      "city": "Hasselt",
+      "area": "Runkst",
       "pricePerHour": 16,
       "capacity": 15,
       "sizeM2": 55,
@@ -355,7 +359,9 @@
       "minAge": 21,
       "quietFrom": "22:00",
       "acceptsOffers": true,
-      "minOfferPct": 70
+      "minOfferPct": 70,
+      "lat": 50.9182,
+      "lng": 5.3236
     },
     {
       "id": "l_atelier",
@@ -370,8 +376,8 @@
       "instantBook": false,
       "title": "Lichte houtwerkplaats met gereedschap",
       "type": "werkplaats",
-      "city": "Antwerpen",
-      "area": "Berchem",
+      "city": "Hasselt",
+      "area": "Godsheide",
       "pricePerHour": 18,
       "capacity": 12,
       "sizeM2": 80,
@@ -398,7 +404,9 @@
       "minAge": 18,
       "quietFrom": null,
       "acceptsOffers": true,
-      "minOfferPct": 70
+      "minOfferPct": 70,
+      "lat": 50.9537,
+      "lng": 5.3772
     },
     {
       "id": "l_loods",
@@ -414,7 +422,7 @@
       "title": "Eigen garage aan huis voor repetities of opslag",
       "type": "garage",
       "city": "Diepenbeek",
-      "area": "",
+      "area": "Centrum",
       "pricePerHour": 10,
       "capacity": 15,
       "sizeM2": 50,
@@ -438,7 +446,9 @@
       "quietFrom": null,
       "acceptsOffers": true,
       "minOfferPct": 70,
-      "spaceKind": "onverwarmd"
+      "spaceKind": "onverwarmd",
+      "lat": 50.9093,
+      "lng": 5.4152
     },
     {
       "id": "l_keuken",
@@ -453,8 +463,8 @@
       "instantBook": true,
       "title": "Grote leefkeuken met kookeiland",
       "type": "keuken",
-      "city": "Genk",
-      "area": "Waterschei",
+      "city": "Zonhoven",
+      "area": "Centrum",
       "pricePerHour": 20,
       "capacity": 12,
       "sizeM2": 40,
@@ -480,7 +490,9 @@
       "quietFrom": "23:00",
       "acceptsOffers": true,
       "minOfferPct": 70,
-      "spaceKind": "bemeubeld"
+      "spaceKind": "bemeubeld",
+      "lat": 50.9897,
+      "lng": 5.3661
     },
     {
       "id": "l_zolder",
@@ -495,8 +507,8 @@
       "instantBook": true,
       "title": "Lichte zolder met grote tafel voor je spelletjesclub",
       "type": "zolder",
-      "city": "Brugge",
-      "area": "Sint-Kruis",
+      "city": "Hasselt",
+      "area": "Sint-Lambrechts-Herk",
       "pricePerHour": 12,
       "capacity": 8,
       "sizeM2": 35,
@@ -522,7 +534,9 @@
       "minAge": 16,
       "quietFrom": "22:00",
       "acceptsOffers": true,
-      "minOfferPct": 70
+      "minOfferPct": 70,
+      "lat": 50.9361,
+      "lng": 5.2905
     },
     {
       "id": "l_bureau",
@@ -570,7 +584,9 @@
       "quietFrom": null,
       "acceptsOffers": true,
       "minOfferPct": 70,
-      "spaceKind": "bemeubeld"
+      "spaceKind": "bemeubeld",
+      "lat": 50.9318,
+      "lng": 5.3427
     }
   ],
   "bookings": [

@@ -729,11 +729,11 @@ async function route() {
     $app.innerHTML = '<div class="empty">Pagina niet gevonden. <a href="#/">Naar de startpagina</a></div>';
   } catch (e) { $app.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
-// live demo in de presentatie (ingesloten met ?demo=1): datum, uren en gelegenheid staan al klaar voor een matchavond
+// live demo in de presentatie (ingesloten met ?demo=1): start op de zoekpagina, datum en uren staan al klaar voor een matchavond
 const DEMO = new URLSearchParams(location.search).has('demo');
 if (DEMO) {
   const d = new Date(); d.setDate(d.getDate() + ((3 - d.getDay() + 7) % 7 || 7)); // volgende woensdag, Champions League
-  Object.assign(filters, { date: d.toISOString().slice(0, 10), start: '20:30', end: '23:30', guests: '10', occasion: 'sport' });
+  Object.assign(filters, { date: d.toISOString().slice(0, 10), start: '20:30', end: '23:30', occasion: 'sport' });
   document.documentElement.classList.add('demo');
 }
 // in een presentatie: clicker-toetsen (PageDown/PageUp) gaan naar de slides, ook als de demo de focus heeft

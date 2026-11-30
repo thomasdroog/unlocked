@@ -323,7 +323,7 @@ body.presenting{background:#120b0a;overflow:hidden}
 body.presenting .topbar,body.presenting .footer{display:none}
 body.presenting main{max-width:none;padding:0}
 .deck{position:fixed;inset:0;background:#120b0a;display:grid;place-items:center}
-.stage{position:relative;width:min(100vw,calc(100vh * 16 / 9));aspect-ratio:16/9;background:#fff;overflow:hidden}
+.stage{position:fixed;inset:0;background:#fff;overflow:hidden}
 .slide{position:absolute;inset:0;display:none}
 .slide.active{display:block}
 .slide>img{width:100%;height:100%;object-fit:contain;display:block;cursor:pointer;user-select:none}
@@ -348,3 +348,4 @@ body.presenting main{max-width:none;padding:0}
 .end-slide .end-names{font-size:clamp(10px,1vw,15px);color:var(--muted);margin-top:2em}
 .end-qr{width:min(30%,32vh);aspect-ratio:1;border-radius:12px;box-shadow:var(--shadow)}
 @media (max-width:900px){.demo-steps{display:none}}
+.demo a[href="#/presentatie"]{display:none}

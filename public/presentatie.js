@@ -2,24 +2,24 @@
 // Open via #/presentatie (of /presentatie/). Pijltjes, spatie of een clicker om te bladeren, F voor volledig scherm.
 // Slide 10 is een live demo: de echte site in een kader, klaar om een ruimte te boeken en een bod te doen.
 const DECK = [
-  { img: 'slides/01.jpg', title: 'unlocked' },
-  { img: 'slides/02.jpg', title: 'Leegstand in de pers' },
-  { img: 'slides/03.jpg', title: 'Studie Geef ons ruimte 2023' },
-  { img: 'slides/04.jpg', title: 'Why: UNLOCKED' },
-  { img: 'slides/05.jpg', title: 'Vlugschrift zwerfruimte' },
-  { img: 'slides/06.jpg', title: 'Beelden' },
-  { img: 'slides/07.jpg', title: 'What: wie huurt, wie verhuurt' },
-  { img: 'slides/08.jpg', title: 'What: waar en wanneer' },
-  { img: 'slides/09.jpg', title: "SDG's" },
+  { img: 'slides/01.svg', bg: '#cbe5fe', title: 'unlocked' },
+  { img: 'slides/02.svg', bg: '#ffffff', title: 'Leegstand in de pers' },
+  { img: 'slides/03.svg', bg: '#ffffff', title: 'Studie Geef ons ruimte 2023' },
+  { img: 'slides/04.svg', bg: '#f3eadb', title: 'Why: UNLOCKED' },
+  { img: 'slides/05.svg', bg: '#cbe5fe', title: 'Vlugschrift zwerfruimte' },
+  { img: 'slides/06.svg', bg: '#702721', title: 'Beelden' },
+  { img: 'slides/07.svg', bg: '#f3eadb', title: 'What: wie huurt, wie verhuurt' },
+  { img: 'slides/08.svg', bg: '#f3eadb', title: 'What: waar en wanneer' },
+  { img: 'slides/09.svg', bg: '#cbe5fe', title: "SDG's" },
   { demo: true, title: 'Live demo' },
-  { img: 'slides/11.jpg', title: 'Verdienmodel' },
-  { img: 'slides/12.jpg', title: 'How: richtprijzen' },
-  { img: 'slides/13.jpg', title: 'Business model' },
-  { img: 'slides/14.jpg', title: 'Stakeholders' },
-  { img: 'slides/15.jpg', title: 'SWOT-analyse' },
+  { img: 'slides/11.svg', bg: '#f3eadb', title: 'Verdienmodel' },
+  { img: 'slides/12.svg', bg: '#cbe5fe', title: 'How: richtprijzen' },
+  { img: 'slides/13.svg', bg: '#f3eadb', title: 'Business model' },
+  { img: 'slides/14.svg', bg: '#cbe5fe', title: 'Stakeholders' },
+  { img: 'slides/15.svg', bg: '#ffffff', title: 'SWOT-analyse' },
   { end: true, title: 'Probeer het zelf' },
 ];
-const DEMO_START = '#/ruimte/l_kantine';
+const DEMO_START = '#/';
 let deckIdx = 0, deckKeys = null, deckMsg = null;
 
 function pagePresentation(arg) {
@@ -27,10 +27,10 @@ function pagePresentation(arg) {
   const site = location.href.split('#')[0].split('?')[0];
   $app.innerHTML = `<div class="deck" id="deck">
     <div class="stage" id="stage">
-      ${DECK.map((s, i) => `<section class="slide" data-i="${i}" aria-label="Slide ${i + 1}: ${esc(s.title)}">${s.img ? `<img src="${s.img}" alt="${esc(s.title)}" ${i > 2 ? 'loading="lazy"' : ''}>`
+      ${DECK.map((s, i) => `<section class="slide" data-i="${i}"${s.bg ? ` style="background:${s.bg}"` : ''} aria-label="Slide ${i + 1}: ${esc(s.title)}">${s.img ? `<img src="${s.img}" alt="${esc(s.title)}" ${i > 1 ? 'loading="lazy"' : ''} decoding="async">`
         : s.demo ? `<div class="demo-slide"><div class="demo-bar">
             <div class="demo-title"><img src="logo.svg" alt="unlocked"><span>LIVE DEMO</span></div>
-            <ol class="demo-steps"><li>Kies een ruimte en een matchavond</li><li>Doe een bod, zoals op Vinted</li><li>Chat: de verhuurder aanvaardt of weigert</li></ol>
+            <ol class="demo-steps"><li>Zoek een ruimte voor je matchavond</li><li>Doe een bod, zoals op Vinted</li><li>Chat: de verhuurder aanvaardt of weigert</li></ol>
             <div class="demo-tools"><button class="btn small secondary" id="demoReset" title="Wist de demo-boekingen en begint opnieuw">↺ Opnieuw</button><a class="btn small secondary" href="${site}?demo=1${DEMO_START}" target="_blank" rel="noopener" title="Open de demo in een nieuw tabblad">↗</a></div></div>
             <iframe id="demoFrame" title="Live demo van unlocked" data-src="${site}?demo=1${DEMO_START}"></iframe></div>`
         : `<div class="end-slide"><div><img src="logo.svg" alt="unlocked" class="end-logo"><h2>Probeer het zelf</h2>
@@ -47,6 +47,8 @@ function pagePresentation(arg) {
   const show = i => {
     deckIdx = Math.min(DECK.length - 1, Math.max(0, i));
     deck.querySelectorAll('.slide').forEach(s => s.classList.toggle('active', +s.dataset.i === deckIdx));
+    // volgende slides alvast laden, zodat er niets wacht tijdens het presenteren
+    [1, 2].forEach(d => { const img = deck.querySelector(`.slide[data-i="${deckIdx + d}"] img[loading]`); if (img) img.loading = 'eager'; });
     deck.querySelector('#dNum').textContent = `${deckIdx + 1} / ${DECK.length}`;
     if (DECK[deckIdx].demo) startDemo(false);
     history.replaceState(null, '', `#/presentatie/${deckIdx + 1}`);

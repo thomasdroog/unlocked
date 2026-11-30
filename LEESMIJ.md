@@ -71,7 +71,7 @@ Deze instellingen blijven bewaard als je "Demo-data herstellen" klikt.
 De pitch-presentatie (16 slides) staat op de site: **https://thomasdroog.github.io/unlocked/presentatie/** (of `#/presentatie` lokaal).
 
 - Bladeren met de pijltjes, spatie, PageDown/PageUp of een clicker. **F** = volledig scherm. Klik op een slide: rechts = verder, links = terug.
-- Slide 10 is een **live demo**: de echte site in de slide, op de zoekpagina, ingelogd als demo-huurder "Thomas". Datum (volgende woensdag) en uren (20:30–23:30) staan al klaar; vul zelf de plaats, het aantal personen of het type in en kies een ruimte, bv. de Voetbalkantine.
+- Slide 10 is een **live demo**: de echte site in de slide, op de zoekpagina, ingelogd als demo-huurder "Thomas". Datum (volgende woensdag) en uren (20:30–23:30) staan al klaar; vul zelf de plaats, het aantal personen of het type in en kies een ruimte, bv. de Kelderbar voor matchavonden.
   1. Vink "akkoord" en "Ik wil een bod doen" aan, typ bv. 20 euro per uur en een berichtje, en klik **Bod uitbrengen**.
   2. Het gesprek opent zoals op Vinted: je bod als kaartje, en je kan chatten.
   3. Klik **⇄ Bekijk als verhuurder**: Koen ziet het bod en kan **aanvaarden**, **weigeren** of een **tegenbod** doen, en terugschrijven.

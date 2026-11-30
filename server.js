@@ -238,6 +238,13 @@ function overlaps(listingId, date, start, end, ignoreId) {
   return db.bookings.some(b => b.listingId === listingId && b.date === date && b.id !== ignoreId &&
     ['aangevraagd', 'bevestigd', 'bod', 'tegenbod'].includes(b.status) && start < b.end && b.start < end);
 }
+const DEMO_USER = { name: 'Thomas', email: 'thomas@demo.unlocked.be' };
+function decorateBooking(b) {
+  const l = db.listings.find(x => x.id === b.listingId) || {};
+  return { ...b, listing: { id: l.id, title: l.title, city: l.city, type: l.type, image: l.image, pricePerHour: l.pricePerHour },
+    guest: (db.users.find(u => u.id === b.guestId) || {}).name, host: (db.users.find(u => u.id === b.hostId) || {}).name,
+    reviewed: db.reviews.some(r => r.bookingId === b.id) };
+}
 function ratingOf(listingId) {
   const r = db.reviews.filter(x => x.listingId === listingId);
   if (!r.length) return { avg: null, count: 0 };
@@ -399,12 +406,36 @@ async function api(req, res, url) {
   }
   if (p === '/api/bookings' && m === 'GET') {
     if (!me) return send(res, 401, { error: 'Log eerst in.' });
-    const decorate = b => ({ ...b, listing: (({ id, title, city, type, image }) => ({ id, title, city, type, image }))(db.listings.find(l => l.id === b.listingId) || {}),
-      guest: (db.users.find(u => u.id === b.guestId) || {}).name, reviewed: db.reviews.some(r => r.bookingId === b.id) });
+    const decorate = decorateBooking;
     return send(res, 200, {
       asGuest: db.bookings.filter(b => b.guestId === me.id).map(decorate).reverse(),
       asHost: db.bookings.filter(b => b.hostId === me.id).map(decorate).reverse(),
     });
+  }
+  // één boeking met het hele gesprek (zoals de chat op Vinted)
+  if ((mt = p.match(/^\/api\/bookings\/([\w-]+)$/)) && m === 'GET') {
+    if (!me) return send(res, 401, { error: 'Log eerst in.' });
+    const bk = db.bookings.find(x => x.id === mt[1]);
+    if (!bk || (bk.guestId !== me.id && bk.hostId !== me.id)) return send(res, 404, { error: 'Gesprek niet gevonden.' });
+    return send(res, 200, decorateBooking(bk));
+  }
+  // chatbericht tussen huurder en verhuurder
+  if ((mt = p.match(/^\/api\/bookings\/([\w-]+)\/bericht$/)) && m === 'POST') {
+    if (!me) return send(res, 401, { error: 'Log eerst in.' });
+    const bk = db.bookings.find(x => x.id === mt[1]);
+    if (!bk || (bk.guestId !== me.id && bk.hostId !== me.id)) return send(res, 404, { error: 'Gesprek niet gevonden.' });
+    const text = String((await body(req)).text || '').trim().slice(0, 1000);
+    if (!text) return send(res, 400, { error: 'Schrijf eerst een bericht.' });
+    (bk.messages = bk.messages || []).push({ by: me.id === bk.guestId ? 'huurder' : 'verhuurder', text, at: new Date().toISOString() });
+    save(); return send(res, 201, decorateBooking(bk));
+  }
+  // live demo in de presentatie: wist enkel de boekingen van het demo-account en logt het in
+  if (p === '/api/demo/reset' && m === 'POST') {
+    let u = db.users.find(x => x.email === DEMO_USER.email);
+    if (!u) { u = { id: id('u'), ...DEMO_USER, since: new Date().getFullYear() }; db.users.push(u); }
+    db.bookings = db.bookings.filter(b => b.guestId !== u.id);
+    db.reviews = db.reviews.filter(r => r.userId !== u.id);
+    save(); return send(res, 200, { ...u, club: hasClub(u) });
   }
   if ((mt = p.match(/^\/api\/bookings\/([\w-]+)\/(bevestig|weiger|annuleer|tegenbod|aanvaard|bod)$/)) && m === 'POST') {
     const bk = db.bookings.find(x => x.id === mt[1]);
@@ -441,6 +472,7 @@ async function api(req, res, url) {
         bk.offers.push({ by: 'huurder', pricePerHour: price, message: String(b.message || '').trim().slice(0, 400), at: new Date().toISOString() }); bk.status = 'bod'; reprice(price);
       } else bk.status = action === 'aanvaard' ? 'bevestigd' : 'geweigerd';
     } else return send(res, 400, { error: 'Deze boeking is al behandeld.' });
+    bk.decidedAt = new Date().toISOString();
     save(); return send(res, 200, bk);
   }
 

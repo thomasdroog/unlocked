@@ -1,0 +1,83 @@
+// unlocked: de pitch-presentatie (Civic Verantwoord Ondernemen 2026-2027) als presentatiemodus op de website.
+// Open via #/presentatie (of /presentatie/). Pijltjes, spatie of een clicker om te bladeren, F voor volledig scherm.
+// Slide 10 is een live demo: de echte site in een kader, klaar om een ruimte te boeken en een bod te doen.
+const DECK = [
+  { img: 'slides/01.jpg', title: 'unlocked' },
+  { img: 'slides/02.jpg', title: 'Leegstand in de pers' },
+  { img: 'slides/03.jpg', title: 'Studie Geef ons ruimte 2023' },
+  { img: 'slides/04.jpg', title: 'Why: UNLOCKED' },
+  { img: 'slides/05.jpg', title: 'Vlugschrift zwerfruimte' },
+  { img: 'slides/06.jpg', title: 'Beelden' },
+  { img: 'slides/07.jpg', title: 'What: wie huurt, wie verhuurt' },
+  { img: 'slides/08.jpg', title: 'What: waar en wanneer' },
+  { img: 'slides/09.jpg', title: "SDG's" },
+  { demo: true, title: 'Live demo' },
+  { img: 'slides/11.jpg', title: 'Verdienmodel' },
+  { img: 'slides/12.jpg', title: 'How: richtprijzen' },
+  { img: 'slides/13.jpg', title: 'Business model' },
+  { img: 'slides/14.jpg', title: 'Stakeholders' },
+  { img: 'slides/15.jpg', title: 'SWOT-analyse' },
+  { end: true, title: 'Probeer het zelf' },
+];
+const DEMO_START = '#/ruimte/l_kantine';
+let deckIdx = 0, deckKeys = null, deckMsg = null;
+
+function pagePresentation(arg) {
+  deckIdx = Math.min(DECK.length - 1, Math.max(0, (parseInt(arg, 10) || 1) - 1));
+  const site = location.href.split('#')[0].split('?')[0];
+  $app.innerHTML = `<div class="deck" id="deck">
+    <div class="stage" id="stage">
+      ${DECK.map((s, i) => `<section class="slide" data-i="${i}" aria-label="Slide ${i + 1}: ${esc(s.title)}">${s.img ? `<img src="${s.img}" alt="${esc(s.title)}" ${i > 2 ? 'loading="lazy"' : ''}>`
+        : s.demo ? `<div class="demo-slide"><div class="demo-bar">
+            <div class="demo-title"><img src="logo.svg" alt="unlocked"><span>LIVE DEMO</span></div>
+            <ol class="demo-steps"><li>Kies een ruimte en een matchavond</li><li>Doe een bod, zoals op Vinted</li><li>Chat: de verhuurder aanvaardt of weigert</li></ol>
+            <div class="demo-tools"><button class="btn small secondary" id="demoReset" title="Wist de demo-boekingen en begint opnieuw">↺ Opnieuw</button><a class="btn small secondary" href="${site}?demo=1${DEMO_START}" target="_blank" rel="noopener" title="Open de demo in een nieuw tabblad">↗</a></div></div>
+            <iframe id="demoFrame" title="Live demo van unlocked" data-src="${site}?demo=1${DEMO_START}"></iframe></div>`
+        : `<div class="end-slide"><div><img src="logo.svg" alt="unlocked" class="end-logo"><h2>Probeer het zelf</h2>
+            <p>Zoek een ruimte, doe een bod of zet je eigen restruimte online.</p><p class="end-url">thomasdroog.github.io/unlocked</p>
+            <p class="end-names">Aline Lemage · Phebe Snoeckx · Sterre Lenaerts · Alexander Dvalishvili · Thomas Droog</p></div>
+            <img src="slides/qr.svg" alt="QR-code naar thomasdroog.github.io/unlocked" class="end-qr"></div>`}</section>`).join('')}
+    </div>
+    <div class="deck-bar">
+      <button id="dPrev" aria-label="Vorige slide">‹</button><span id="dNum"></span><button id="dNext" aria-label="Volgende slide">›</button>
+      <button id="dFull" title="Volledig scherm (F)">⛶</button><a href="#/" title="Presentatie sluiten">✕</a>
+    </div>
+  </div>`;
+  const deck = $app.querySelector('#deck');
+  const show = i => {
+    deckIdx = Math.min(DECK.length - 1, Math.max(0, i));
+    deck.querySelectorAll('.slide').forEach(s => s.classList.toggle('active', +s.dataset.i === deckIdx));
+    deck.querySelector('#dNum').textContent = `${deckIdx + 1} / ${DECK.length}`;
+    if (DECK[deckIdx].demo) startDemo(false);
+    history.replaceState(null, '', `#/presentatie/${deckIdx + 1}`);
+  };
+  const go = d => { if (document.activeElement && document.activeElement.tagName === 'IFRAME') document.activeElement.blur(); show(deckIdx + d); };
+  const full = () => document.fullscreenElement ? document.exitFullscreen() : deck.requestFullscreen?.().catch(() => {});
+  deck.querySelector('#dPrev').onclick = () => go(-1);
+  deck.querySelector('#dNext').onclick = () => go(1);
+  deck.querySelector('#dFull').onclick = full;
+  deck.querySelectorAll('.slide img:not(.end-logo):not(.end-qr)').forEach(img => img.onclick = e => go(e.offsetX < img.clientWidth / 3 ? -1 : 1));
+  deck.querySelector('#demoReset').onclick = () => startDemo(true);
+  if (deckKeys) document.removeEventListener('keydown', deckKeys);
+  deckKeys = e => {
+    if (!document.body.classList.contains('presenting')) return document.removeEventListener('keydown', deckKeys);
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(k)) { e.preventDefault(); go(1); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); go(-1); }
+    else if (k === 'Home') show(0); else if (k === 'End') show(DECK.length - 1);
+    else if (k === 'f' || k === 'F') full();
+  };
+  document.addEventListener('keydown', deckKeys);
+  if (deckMsg) window.removeEventListener('message', deckMsg);
+  deckMsg = e => { if (e.origin === location.origin && e.data?.unlockedDeck) go(e.data.unlockedDeck === 'next' ? 1 : -1); };
+  window.addEventListener('message', deckMsg);
+  show(deckIdx);
+}
+// de demo start als "Thomas" (demo-account), zonder vorige demo-boekingen
+async function startDemo(force) {
+  const fr = document.getElementById('demoFrame'); if (!fr || (fr.src && !force)) return;
+  try { const u = await api('/demo/reset', { method: 'POST' }); localStorage.setItem('unlocked_user', JSON.stringify(u)); } catch (e) { toast(e.message, true); }
+  fr.src = 'about:blank';
+  setTimeout(() => { fr.src = fr.dataset.src; }, 30);
+}

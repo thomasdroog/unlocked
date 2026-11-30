@@ -27,7 +27,7 @@ function pagePresentation(arg) {
   const site = location.href.split('#')[0].split('?')[0];
   $app.innerHTML = `<div class="deck" id="deck">
     <div class="stage" id="stage">
-      ${DECK.map((s, i) => `<section class="slide" data-i="${i}"${s.bg ? ` style="background:${s.bg}"` : ''} aria-label="Slide ${i + 1}: ${esc(s.title)}">${s.img ? `<img src="${s.img}" alt="${esc(s.title)}" ${i > 1 ? 'loading="lazy"' : ''} decoding="async">`
+      ${DECK.map((s, i) => `<section class="slide" data-i="${i}"${s.bg ? ` style="background:${s.bg}"` : ''} aria-label="Slide ${i + 1}: ${esc(s.title)}">${s.img ? `<div class="vslide" data-src="${s.img}" role="img" aria-label="${esc(s.title)}"></div>`
         : s.demo ? `<div class="demo-slide"><div class="demo-bar">
             <div class="demo-title"><img src="logo.svg" alt="unlocked"><span>LIVE DEMO</span></div>
             <ol class="demo-steps"><li>Zoek een ruimte voor je matchavond</li><li>Doe een bod, zoals op Vinted</li><li>Chat: de verhuurder aanvaardt of weigert</li></ol>
@@ -48,7 +48,7 @@ function pagePresentation(arg) {
     deckIdx = Math.min(DECK.length - 1, Math.max(0, i));
     deck.querySelectorAll('.slide').forEach(s => s.classList.toggle('active', +s.dataset.i === deckIdx));
     // volgende slides alvast laden, zodat er niets wacht tijdens het presenteren
-    [1, 2].forEach(d => { const img = deck.querySelector(`.slide[data-i="${deckIdx + d}"] img[loading]`); if (img) img.loading = 'eager'; });
+    [0, 1, 2, -1].forEach(d => loadVector(deck.querySelector(`.slide[data-i="${deckIdx + d}"] .vslide`)));
     deck.querySelector('#dNum').textContent = `${deckIdx + 1} / ${DECK.length}`;
     if (DECK[deckIdx].demo) startDemo(false);
     history.replaceState(null, '', `#/presentatie/${deckIdx + 1}`);
@@ -58,7 +58,7 @@ function pagePresentation(arg) {
   deck.querySelector('#dPrev').onclick = () => go(-1);
   deck.querySelector('#dNext').onclick = () => go(1);
   deck.querySelector('#dFull').onclick = full;
-  deck.querySelectorAll('.slide img:not(.end-logo):not(.end-qr)').forEach(img => img.onclick = e => go(e.offsetX < img.clientWidth / 3 ? -1 : 1));
+  deck.querySelectorAll('.vslide').forEach(v => v.onclick = e => go(e.offsetX < v.clientWidth / 3 ? -1 : 1));
   deck.querySelector('#demoReset').onclick = () => startDemo(true);
   if (deckKeys) document.removeEventListener('keydown', deckKeys);
   deckKeys = e => {
@@ -75,6 +75,19 @@ function pagePresentation(arg) {
   deckMsg = e => { if (e.origin === location.origin && e.data?.unlockedDeck) go(e.data.unlockedDeck === 'next' ? 1 : -1); };
   window.addEventListener('message', deckMsg);
   show(deckIdx);
+}
+// slides als echte vectoren in de pagina (niet als <img>): zo blijft alles haarscherp, ook in Safari en op een beamer
+const vectorCache = {};
+async function loadVector(el) {
+  if (!el || el.dataset.done) return; el.dataset.done = '1';
+  const src = el.dataset.src; const pre = 'v' + src.replace(/\W/g, '') + '-';
+  try {
+    let txt = vectorCache[src] || (vectorCache[src] = await (await fetch(src)).text());
+    // elke slide eigen id's, anders botsen de lettertekens van verschillende slides
+    txt = txt.replace(/<\?xml[^>]*>/, '').replace(/ id="/g, ` id="${pre}`).replace(/href="#/g, `href="#${pre}`).replace(/url\(#/g, `url(#${pre}`);
+    el.innerHTML = txt;
+    const svg = el.querySelector('svg'); svg.removeAttribute('width'); svg.removeAttribute('height'); svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  } catch (e) { el.innerHTML = `<img src="${src}" alt="">`; }
 }
 // de demo start als "Thomas" (demo-account), zonder vorige demo-boekingen
 async function startDemo(force) {

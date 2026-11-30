@@ -741,6 +741,15 @@ if (window.parent !== window) window.addEventListener('keydown', e => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
   if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); window.parent.postMessage({ unlockedDeck: e.key === 'PageDown' ? 'next' : 'prev' }, location.origin); }
 });
+// online (GitHub Pages): toont de browser nog een oude versie uit de cache, laad dan meteen de nieuwste
+(function checkFresh() {
+  const me = document.querySelector('script[src^="app.js?v="]'); if (!me || new URLSearchParams(location.search).has('t')) return;
+  const v = me.getAttribute('src').split('v=')[1];
+  fetch('index.html', { cache: 'no-store' }).then(r => r.text()).then(t => {
+    const live = (t.match(/app\.js\?v=([\w]+)/) || [])[1];
+    if (live && live !== v) { const q = new URLSearchParams(location.search); q.set('t', Date.now()); location.replace(location.pathname + '?' + q + location.hash); }
+  }).catch(() => {});
+})();
 (async function init() {
   state.meta = await api('/meta');
   if (state.user) { const users = await api('/users'); if (!users.some(u => u.id === state.user.id)) { state.user = null; localStorage.removeItem('unlocked_user'); } else { try { state.user = await api('/me'); localStorage.setItem('unlocked_user', JSON.stringify(state.user)); } catch {} } }

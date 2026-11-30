@@ -48,6 +48,11 @@ function migrate() {
     db.listings = [...ids.map(id => JSON.parse(JSON.stringify(seed.listings.find(x => x.id === id)))), ...db.listings.filter(x => !ids.includes(x.id))];
     db.settings.photosRev1 = db.settings.photosRev2 = true;
   }
+  if (!db.settings.photosRev3) { // 30/11/2026: kelderbar (live demo) met fotogalerij
+    const sl = seed.listings.find(x => x.id === 'l_kelder'), l = db.listings.find(x => x.id === 'l_kelder');
+    if (sl && l) for (const k of ['image', 'photos', 'description', 'capacity']) l[k] = JSON.parse(JSON.stringify(sl[k]));
+    db.settings.photosRev3 = true;
+  }
   for (const b of db.bookings) { if (b.price) delete b.price.deposit; delete b.depositStatus; if (b.depositClaim && !b.damageReport) b.damageReport = { ...b.depositClaim, status: 'in behandeling' }; delete b.depositClaim; }
   for (const k of ['protectionFee', 'protectionFeeLow', 'protectionThreshold']) delete db.settings[k]; // keuze: gesplitst, 10% verhuurder + 6% huurder
   for (const t of db.types) delete t.priceRange; // vervangen door de richtprijzentabel

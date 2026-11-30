@@ -2,12 +2,17 @@
 
 Alle foto's komen van Unsplash en vallen onder de Unsplash-licentie
 (gratis, ook voor commercieel gebruik, naamsvermelding niet verplicht).
-Opgehaald op 30 november 2026, 1600 × 1067 px.
+Opgehaald op 30 november 2026, 1600 × 1067 px. Echte foto's, geen AI-beelden.
+De vijf kelderbar-foto's tonen dezelfde echte kelder met beamer en bar.
 
 | Bestand | Fotograaf | Bron |
 |---|---|---|
 | tuin.jpg | Tile Merchant Ireland | https://unsplash.com/photos/lCmZqcHM-OY |
-| kelderbar.jpg | Franco Debartolo | https://unsplash.com/photos/BuYILiBb_5U |
+| kelderbar-1.jpg | Im3rd Media | https://unsplash.com/photos/vDHEF40AQb8 |
+| kelderbar-2.jpg | Im3rd Media | https://unsplash.com/photos/Py5iWFOWXwA |
+| kelderbar-3.jpg | Im3rd Media | https://unsplash.com/photos/Dh_ZwvwRxjQ |
+| kelderbar-4.jpg | Im3rd Media | https://unsplash.com/photos/muDB1wwuebw |
+| kelderbar-5.jpg | Im3rd Media | https://unsplash.com/photos/XhdOGeTkMbQ |
 | living.jpg | Clay Banks | https://unsplash.com/photos/p_9w69xML7o |
 | werkplaats.jpg | HENG YIN | https://unsplash.com/photos/KKY0GrQPqVo |
 | garage.jpg | Brian Wangenheim | https://unsplash.com/photos/lObtFQexTp4 |

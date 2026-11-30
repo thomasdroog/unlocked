@@ -23,7 +23,8 @@
     "clubPrice": 49,
     "currency": "EUR",
     "damageReportHours": 48,
-    "damageCoverMax": 250
+    "damageCoverMax": 250,
+    "photosRev3": true
   },
   "types": [
     {
@@ -262,7 +263,7 @@
       "hostId": "u_koen",
       "createdAt": "2026-10-01T10:00:00Z",
       "active": true,
-      "image": "img/ruimtes/kelderbar.jpg",
+      "image": "img/ruimtes/kelderbar-1.jpg",
       "cleaningFee": 0,
       "minHours": 3,
       "openFrom": "09:00",
@@ -273,9 +274,9 @@
       "city": "Gent",
       "area": "Ledeberg",
       "pricePerHour": 15,
-      "capacity": 20,
+      "capacity": 15,
       "sizeM2": 45,
-      "description": "Gezellige ingerichte kelderbar met 3 meter projectiescherm, geluidsinstallatie en tapinstallatie. Ideaal om met je vriendengroep de Champions League of de Rode Duivels te volgen. Drank mag je zelf meebrengen.",
+      "description": "Onze ingerichte kelder met een groot projectiescherm, beamer aan het plafond, surround-geluid, een bar met koelkast en vaatwasser en zes relaxzetels. Ideaal om met je vriendengroep de Champions League of de Rode Duivels te volgen. Drank mag je zelf meebrengen.",
       "rules": "Drank zelf meebrengen mag. Leeggoed terug in de bakken.",
       "amenities": [
         "tv",
@@ -301,7 +302,13 @@
       "quietFrom": "23:00",
       "acceptsOffers": true,
       "minOfferPct": 70,
-      "spaceKind": "bemeubeld"
+      "spaceKind": "bemeubeld",
+      "photos": [
+        "img/ruimtes/kelderbar-2.jpg",
+        "img/ruimtes/kelderbar-3.jpg",
+        "img/ruimtes/kelderbar-4.jpg",
+        "img/ruimtes/kelderbar-5.jpg"
+      ]
     },
     {
       "id": "l_living",

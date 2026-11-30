@@ -71,13 +71,13 @@ Deze instellingen blijven bewaard als je "Demo-data herstellen" klikt.
 De pitch-presentatie (16 slides) staat op de site: **https://thomasdroog.github.io/unlocked/presentatie/** (of `#/presentatie` lokaal).
 
 - Bladeren met de pijltjes, spatie, PageDown/PageUp of een clicker. **F** = volledig scherm. Klik op een slide: rechts = verder, links = terug.
-- Slide 10 is een **live demo**: de echte site in de slide, ingelogd als demo-huurder "Thomas", met een woensdagavond 20:30–23:30 voor 10 personen en "Sport kijken" al ingevuld in de Voetbalkantine.
+- Slide 10 is een **live demo**: de echte site in de slide, op de zoekpagina, ingelogd als demo-huurder "Thomas". Datum (volgende woensdag) en uren (20:30–23:30) staan al klaar; vul zelf de plaats, het aantal personen of het type in en kies een ruimte, bv. de Voetbalkantine.
   1. Vink "akkoord" en "Ik wil een bod doen" aan, typ bv. 20 euro per uur en een berichtje, en klik **Bod uitbrengen**.
   2. Het gesprek opent zoals op Vinted: je bod als kaartje, en je kan chatten.
   3. Klik **⇄ Bekijk als verhuurder**: Koen ziet het bod en kan **aanvaarden**, **weigeren** of een **tegenbod** doen, en terugschrijven.
   4. Wissel terug naar de huurder om het tegenbod te aanvaarden.
 - **↺ Opnieuw** wist enkel de boekingen van het demo-account, zodat je de demo opnieuw kan geven.
-- De slides zijn afbeeldingen uit de PowerPoint (`public/slides/`). Een nieuwe versie: PowerPoint naar pdf, elke slide als 1920×1080 jpg in die map.
+- De slides zijn vectorversies (svg) van de PowerPoint, met het Montserrat-lettertype en de originele foto's (`public/slides/`). Een nieuwe versie: PowerPoint naar pdf, elke slide als svg in die map (`pdftocairo -svg`).
 
 ## Prijzen en commissie (volgens het businessplan)
 

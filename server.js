@@ -18,6 +18,22 @@ function loadDb() {
   if (!fs.existsSync(DB_FILE)) fs.copyFileSync(SEED_FILE, DB_FILE);
   return JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
 }
+// plek op de kaart: midden van de gemeente of deelgemeente, een paar honderd meter verschoven
+// (zoals bij Airbnb toont de kaart nooit het exacte adres, dat krijgt de huurder pas na de boeking)
+const GEO = {
+  hasselt: [50.9307, 5.3378], kiewit: [50.9566, 5.3462], kuringen: [50.9449, 5.3041], runkst: [50.9182, 5.3236], godsheide: [50.9537, 5.3772],
+  'sint-lambrechts-herk': [50.9361, 5.2905], kermt: [50.9530, 5.2470], stevoort: [50.9170, 5.2470], stokrooie: [50.9640, 5.2880], wimmertingen: [50.8930, 5.3880],
+  diepenbeek: [50.9093, 5.4152], zonhoven: [50.9897, 5.3661], genk: [50.9650, 5.5000], waterschei: [51.0000, 5.5120], winterslag: [50.9750, 5.4850], 'houthalen-helchteren': [51.0320, 5.3730], houthalen: [51.0320, 5.3730],
+  alken: [50.8760, 5.3040], 'herk-de-stad': [50.9400, 5.1660], lummen: [50.9870, 5.1910], heusden: [51.0400, 5.2800], 'heusden-zolder': [51.0300, 5.3130], zolder: [51.0300, 5.3130], bilzen: [50.8700, 5.5180], tongeren: [50.7800, 5.4640], 'sint-truiden': [50.8160, 5.1860], beringen: [51.0490, 5.2260], leopoldsburg: [51.1170, 5.2580], maasmechelen: [50.9650, 5.6940], lommel: [51.2300, 5.3130], peer: [51.1310, 5.4590], bree: [51.1410, 5.5960], maaseik: [51.0980, 5.7880],
+  leuven: [50.8798, 4.7005], brussel: [50.8467, 4.3525], antwerpen: [51.2194, 4.4025], gent: [51.0543, 3.7174], brugge: [51.2093, 3.2247], mechelen: [51.0257, 4.4776], aarschot: [50.9850, 4.8370], diest: [50.9840, 5.0510],
+};
+function geoFor(city, area, seedId = '') {
+  const key = s => String(s || '').trim().toLowerCase().replace(/\s+/g, '-');
+  const c = GEO[key(area)] || GEO[key(city)]; if (!c) return { lat: null, lng: null };
+  let h = 0; for (const ch of seedId + city + area) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const r = 0.004 + (h % 1000) / 1000 * 0.006, a = (h % 360) * Math.PI / 180; // 300 tot 700 meter van het centrum
+  return { lat: Math.round((c[0] + r * Math.sin(a)) * 1e5) / 1e5, lng: Math.round((c[1] + r * 1.6 * Math.cos(a)) * 1e5) / 1e5 };
+}
 let db = loadDb();
 // oudere db.json aanvullen met nieuwe instellingen en richtprijzen
 function migrate() {
@@ -48,6 +64,10 @@ function migrate() {
     db.listings = [...ids.map(id => JSON.parse(JSON.stringify(seed.listings.find(x => x.id === id)))), ...db.listings.filter(x => !ids.includes(x.id))];
     db.settings.photosRev1 = db.settings.photosRev2 = true;
   }
+  if (!db.settings.locRev1) { // 30/11/2026: de 8 voorbeeldruimtes liggen in en rond Hasselt (pilootstad), met een plek op de kaart
+    for (const sl of seed.listings) { const l = db.listings.find(x => x.id === sl.id); if (l) for (const k of ['city', 'area', 'lat', 'lng']) l[k] = sl[k]; }
+    db.settings.locRev1 = true;
+  }
   if (!db.settings.photosRev3) { // 30/11/2026: kelderbar (live demo) met fotogalerij
     const sl = seed.listings.find(x => x.id === 'l_kelder'), l = db.listings.find(x => x.id === 'l_kelder');
     if (sl && l) for (const k of ['image', 'photos', 'description', 'capacity']) l[k] = JSON.parse(JSON.stringify(sl[k]));
@@ -59,6 +79,7 @@ function migrate() {
   if (!db.baseRules) db.baseRules = seed.baseRules;
   if (!db.restrictions) db.restrictions = seed.restrictions;
   for (const o of seed.occasions) if (!db.occasions.some(x => x.id === o.id)) db.occasions.push(o);
+  for (const l of db.listings) if (typeof l.lat !== 'number') Object.assign(l, geoFor(l.city, l.area, l.id));
   for (const l of db.listings) { if (!l.restrictions) l.restrictions = []; if (!l.minAge) l.minAge = 18; if (l.quietFrom === undefined) l.quietFrom = null; if (l.acceptsOffers === undefined) l.acceptsOffers = true; if (!l.minOfferPct) l.minOfferPct = 70; if (!SPACE_KINDS.some(k => k.key === l.spaceKind)) l.spaceKind = guessKind(l); }
 }
 function save() {
@@ -329,7 +350,7 @@ async function api(req, res, url) {
   if (p === '/api/listings' && m === 'GET') {
     let list = db.listings.filter(l => l.active !== false);
     const text = (q.get('q') || '').toLowerCase();
-    if (text) list = list.filter(l => (l.title + ' ' + l.city + ' ' + l.description).toLowerCase().includes(text));
+    if (text) list = list.filter(l => (l.title + ' ' + l.city + ' ' + (l.area || '') + ' ' + l.description).toLowerCase().includes(text));
     if (q.get('type')) list = list.filter(l => l.type === q.get('type'));
     if (q.get('occasion')) list = list.filter(l => (l.occasions || []).includes(q.get('occasion')));
     if (q.get('guests')) list = list.filter(l => l.capacity >= Number(q.get('guests')));
@@ -349,6 +370,7 @@ async function api(req, res, url) {
     const b = await body(req);
     const err = validateListing(b); if (err) return send(res, 400, { error: err });
     const l = { id: id('l'), hostId: me.id, createdAt: new Date().toISOString(), active: true, ...cleanListing(b) };
+    Object.assign(l, geoFor(l.city, l.area, l.id));
     db.listings.push(l); save();
     return send(res, 201, publicListing(l));
   }
@@ -366,7 +388,10 @@ async function api(req, res, url) {
       const b = await body(req);
       if (b.active !== undefined && Object.keys(b).length === 1) { l.active = !!b.active; save(); return send(res, 200, publicListing(l)); }
       const err = validateListing(b); if (err) return send(res, 400, { error: err });
-      Object.assign(l, cleanListing(b)); save();
+      const moved = l.city !== String(b.city || '').trim() || (l.area || '') !== String(b.area || '').trim();
+      Object.assign(l, cleanListing(b));
+      if (moved || typeof l.lat !== 'number') Object.assign(l, geoFor(l.city, l.area, l.id));
+      save();
       return send(res, 200, publicListing(l));
     }
   }

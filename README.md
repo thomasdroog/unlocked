@@ -34,6 +34,7 @@ Andere poort? `PORT=8080 node server.js` (Windows PowerShell: `$env:PORT=8080; n
 ## Wat zit erin
 
 - **Zoeken**: op gemeente of trefwoord, datum en uren (enkel vrije ruimtes), aantal personen, type ruimte, gelegenheid (sport kijken, vereniging, BBQ, ...), max. prijs; sorteren.
+- **Kaart** (zoals bij Airbnb): naast de resultaten een kaart van Hasselt en omgeving met een prijs-pin per ruimte (Leaflet + OpenStreetMap/CARTO, geen sleutel nodig). Op de ruimtepagina toont de kaart enkel de buurt; het exacte adres krijgt de huurder pas na de boeking. De 8 voorbeeldruimtes liggen in Kiewit, Kuringen, Runkst, Godsheide, Sint-Lambrechts-Herk, Hasselt-centrum, Diepenbeek en Zonhoven. Nieuwe ruimtes krijgen automatisch een plek op basis van gemeente en wijk.
 - **Ruimtepagina**: beschrijving, voorzieningen, huisregels, beoordelingen, bezette tijdsloten en een live prijsopbouw.
 - **Boeken per uur**: direct boeken of op aanvraag (verhuurder bevestigt/weigert), annuleren, dubbele boekingen worden geweigerd, minimumduur en openingsuren worden gecontroleerd.
 - **Ruimte plaatsen/bewerken**: in stappen zoals bij Airbnb, met foto-upload, richtprijs, prijs per uur, schoonmaakkost en een voorbeeld van wat je verdient.
@@ -117,4 +118,4 @@ Alle data staat in `data/db.json` (wordt bij de eerste start aangemaakt uit `dat
 
 ## Nog niet in dit prototype
 
-Echte betalingen (bv. Stripe/Mollie met uitbetaling aan verhuurders), echte accounts met wachtwoord, e-mailmeldingen, kaart, berichten tussen huurder en verhuurder, en een echte pre-autorisatie van de borg via de betaalprovider.
+Echte betalingen (bv. Stripe/Mollie met uitbetaling aan verhuurders), echte accounts met wachtwoord, e-mailmeldingen, berichten tussen huurder en verhuurder, en een echte pre-autorisatie van de borg via de betaalprovider.

@@ -241,7 +241,7 @@ async function pageListing(id) {
       try {
         const bk = await api('/bookings', { method: 'POST', body: { ...Object.fromEntries(new FormData(f)), listingId: l.id } });
         toast(bk.status === 'bevestigd' ? 'Geboekt! 🎉' : bk.status === 'bod' ? 'Je bod is verstuurd naar de verhuurder.' : 'Aanvraag verstuurd naar de verhuurder.');
-        location.hash = '#/boekingen';
+        location.hash = bk.status === 'bod' ? '#/chat/' + bk.id : '#/boekingen';
       } catch (err) { toast(err.message, true); }
     });
   };
@@ -411,6 +411,7 @@ async function pageBookings() {
         <div class="meta">${bookingTab === 'host' ? `Jij ontvangt <b>${eur(b.price.hostPayout)}</b> (huur ${eur(b.price.subtotal)} − commissie ${eur(b.price.hostFee)})` : `Totaal <b>${eur(b.price.guestTotal)}</b>`}</div>
       </div>
       <div class="actions">
+        <a class="btn small secondary" href="#/chat/${b.id}">💬 Gesprek${b.messages?.length ? ` (${b.messages.length})` : ''}</a>
         ${bookingTab === 'host' && b.status === 'aangevraagd' ? `<button class="btn small" data-act="bevestig" data-id="${b.id}">Bevestigen</button><button class="btn small danger" data-act="weiger" data-id="${b.id}">Weigeren</button>` : ''}
         ${bookingTab === 'host' && b.status === 'bod' ? `<button class="btn small" data-act="bevestig" data-id="${b.id}">Bod aanvaarden</button><button class="btn small secondary" data-nego="tegenbod" data-id="${b.id}">Tegenbod</button><button class="btn small danger" data-act="weiger" data-id="${b.id}">Weigeren</button>` : ''}
         ${bookingTab === 'guest' && b.status === 'tegenbod' ? `<button class="btn small" data-act="aanvaard" data-id="${b.id}">Tegenbod aanvaarden</button>${lastOf(b, 'verhuurder') - (lastOf(b, 'huurder') || 0) > 0.5 ? `<button class="btn small secondary" data-nego="bod" data-id="${b.id}">Nieuw bod</button>` : ''}<button class="btn small danger" data-act="weiger" data-id="${b.id}">Weigeren</button>` : ''}
@@ -437,8 +438,10 @@ async function pageBookings() {
     m.querySelector('#clPhotos').onchange = ev => { for (const file of [...ev.target.files].slice(0, 6)) { if (file.size > 5e6) { toast('Foto is te groot (max 5 MB).', true); continue; } const r = new FileReader(); r.onload = async () => { try { const { url } = await api('/upload', { method: 'POST', body: { dataUrl: r.result } }); photos.push(url); m.querySelector('#clPrev').textContent = `${photos.length} foto('s) toegevoegd`; } catch (err) { toast(err.message, true); } }; r.readAsDataURL(file); } };
     m.querySelector('#clf').onsubmit = async e => { e.preventDefault(); try { await api(`/bookings/${b.dataset.claim}/schade`, { method: 'POST', body: { ...Object.fromEntries(new FormData(e.target)), photos } }); m.classList.add('hidden'); toast('Schade gemeld.'); pageBookings(); } catch (err) { toast(err.message, true); } };
   });
-  $app.querySelectorAll('[data-nego]').forEach(btn => btn.onclick = () => {
-    const b = list.find(x => x.id === btn.dataset.id); const host = btn.dataset.nego === 'tegenbod';
+  $app.querySelectorAll('[data-nego]').forEach(btn => btn.onclick = () => openNego(list.find(x => x.id === btn.dataset.id), btn.dataset.nego === 'tegenbod', pageBookings));
+}
+// venster om een tegenbod (verhuurder) of nieuw bod (huurder) te doen
+function openNego(b, host, done, showHistory = true) {
     const asking = b.price.askingPricePerHour || b.price.pricePerHour; const last = b.offers[b.offers.length - 1].pricePerHour;
     const min = host ? last + 0.5 : (lastOf(b, 'huurder') || 0) + 0.5;
     const max = host ? (lastOf(b, 'verhuurder') ?? asking) : last - 0.5;
@@ -446,7 +449,7 @@ async function pageBookings() {
     const m = document.getElementById('modal');
     m.innerHTML = `<div class="modal-box"><h2>${host ? 'Tegenbod doen' : 'Nieuw bod doen'}</h2>
       <p class="note">${host ? `${esc(b.guest)} bood ${eur(last)} per uur, je vraagprijs is ${eur(asking)}.` : `De verhuurder vraagt nu ${eur(last)} per uur. Je vorige bod was ${eur(lastOf(b, 'huurder'))}.`} Kies een bedrag tussen ${eur(min)} en ${eur(max)}.</p>
-      ${negoChat(b, host ? 'verhuurder' : 'huurder')}
+      ${showHistory ? negoChat(b, host ? 'verhuurder' : 'huurder') : ''}
       <form id="cf"><label class="field"><span>${host ? 'Jouw tegenbod' : 'Jouw nieuwe bod'} per uur (€)</span><input type="number" name="pricePerHour" step="0.5" min="${min}" max="${max}" value="${value}" required></label>
       <div class="meta" id="cfTot"></div>
       <label class="field"><span>Berichtje (optioneel)</span><textarea name="message" style="min-height:60px" placeholder="${host ? 'bv. Voor 14 euro mag je de keuken ook gebruiken.' : 'bv. Kunnen we afspreken op 13 euro? Dan ruimen we ook alles op.'}"></textarea></label>
@@ -455,8 +458,7 @@ async function pageBookings() {
     const cf = m.querySelector('#cf'); const hrs = b.price.hours || 1;
     const tot = () => { const r = Number(cf.pricePerHour.value) || 0; m.querySelector('#cfTot').innerHTML = r ? `Huur voor ${b.price.billedHours || hrs} uur: <b>${eur(r * (b.price.billedHours || hrs))}</b>` : ''; };
     cf.oninput = tot; tot();
-    cf.onsubmit = async e => { e.preventDefault(); try { await api(`/bookings/${b.id}/${btn.dataset.nego}`, { method: 'POST', body: { pricePerHour: cf.pricePerHour.value, message: cf.message.value } }); m.classList.add('hidden'); toast(host ? 'Tegenbod verstuurd.' : 'Nieuw bod verstuurd.'); pageBookings(); } catch (err) { toast(err.message, true); } };
-  });
+    cf.onsubmit = async e => { e.preventDefault(); try { await api(`/bookings/${b.id}/${host ? 'tegenbod' : 'bod'}`, { method: 'POST', body: { pricePerHour: cf.pricePerHour.value, message: cf.message.value } }); m.classList.add('hidden'); toast(host ? 'Tegenbod verstuurd.' : 'Nieuw bod verstuurd.'); done(); } catch (err) { toast(err.message, true); } };
 }
 const lastOf = (b, by) => [...(b.offers || [])].reverse().find(o => o.by === by)?.pricePerHour;
 function negoChat(b, me) {
@@ -634,10 +636,82 @@ function pageClub() {
   $app.querySelector('#take')?.addEventListener('click', async () => { try { setUser(await api('/me/club', { method: 'POST' })); toast('Abonnement actief. Je betaalt geen servicekosten meer.'); pageClub(); } catch (e) { toast(e.message, true); } });
 }
 
+// ---------- pagina: gesprek (zoals de chat op Vinted) ----------
+let chatTimer = null;
+async function pageChat(id) {
+  if (!state.user) return showLogin(route);
+  let b; try { b = await api('/bookings/' + id); } catch (e) { $app.innerHTML = `<div class="empty">${esc(e.message)} <a href="#/boekingen">Naar mijn boekingen</a></div>`; return; }
+  const host = state.user.id === b.hostId; const me = host ? 'verhuurder' : 'huurder';
+  const other = host ? (b.guest || 'Huurder') : (b.host || 'Verhuurder');
+  $app.innerHTML = `<div class="chat">
+    <div class="chat-head"><a href="#/boekingen" class="chat-back" aria-label="Terug naar mijn boekingen">←</a><span class="avatar">${initials(other)}</span>
+      <div class="chat-who"><b>${esc(other)}</b><div class="meta">${host ? 'Huurder' : 'Verhuurder'} · reageert meestal binnen het uur</div></div>
+      <button class="btn small secondary" id="swapRole" title="Demo: bekijk hetzelfde gesprek vanuit de andere kant">⇄ Bekijk als ${host ? 'huurder' : 'verhuurder'}</button></div>
+    <a class="chat-item" href="#/ruimte/${b.listing.id}">${thumb(b.listing)}<div><b>${esc(b.listing.title)}</b>
+      <div class="meta">${fmtDate(b.date)} · ${b.start}–${b.end === '23:59' ? '24:00' : b.end} · ${b.guests} pers.</div><div id="chatPrice"></div></div></a>
+    <div class="chat-log" id="chatLog"></div>
+    <div class="chat-actions" id="chatActs"></div>
+    <form class="chat-input" id="chatForm"><input name="text" placeholder="Schrijf een bericht aan ${esc(other.split(' ')[0])}…" autocomplete="off" maxlength="1000"><button class="btn">Verstuur</button></form>
+  </div>`;
+  let sig = '';
+  const draw = bk => {
+    b = bk; sig = JSON.stringify([bk.status, bk.offers, bk.messages]);
+    const asking = bk.price.askingPricePerHour || bk.listing.pricePerHour || bk.price.pricePerHour;
+    const cur = bk.offers?.length ? bk.offers[bk.offers.length - 1].pricePerHour : asking;
+    $app.querySelector('#chatPrice').innerHTML = `${cur < asking ? `<s class="meta">${eur(asking)}</s> ` : ''}<b>${eur(cur)}</b> / uur <span class="status ${bk.status}">${STATUS_LABEL[bk.status] || bk.status}</span>`;
+    const t = iso => new Date(iso).toLocaleString('nl-BE', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    const hrs = bk.price.billedHours || bk.price.hours || 1;
+    const items = [
+      ...(bk.offers?.length ? [] : [{ at: bk.createdAt, kind: 'req' }]),
+      ...(bk.offers || []).map((o, i) => ({ ...o, kind: 'offer', i })),
+      ...(bk.messages || []).map(m => ({ ...m, kind: 'msg' })),
+    ].sort((x, y) => new Date(x.at) - new Date(y.at));
+    const who = by => by === me ? 'Jij' : esc((by === 'huurder' ? bk.guest : bk.host) || by);
+    const log = items.map(it => {
+      if (it.kind === 'req') return `<div class="chat-event">${who('huurder')} vroeg deze ruimte aan · ${t(it.at)}</div>`;
+      if (it.kind === 'msg') return `<div class="cb ${it.by === me ? 'mine' : ''}"><div class="cb-text">${esc(it.text)}</div><div class="cb-time">${t(it.at)}</div></div>`;
+      const title = it.i === 0 ? 'Bod' : it.by === 'huurder' ? 'Nieuw bod' : 'Tegenbod';
+      return `<div class="cb offer ${it.by === me ? 'mine' : ''}"><div class="cb-who">${who(it.by)} · ${title}</div>
+        <div class="cb-price">${eur(it.pricePerHour)}<span>/u</span> <s>${eur(asking)}</s></div>
+        <div class="cb-sub">${eur(it.pricePerHour * hrs)} huur voor ${hrs} uur</div>
+        ${it.message ? `<div class="cb-text">${esc(it.message)}</div>` : ''}<div class="cb-time">${t(it.at)}</div></div>`;
+    }).join('');
+    const end = { bevestigd: `🤝 ${bk.offers?.length ? `Akkoord op ${eur(cur)} per uur. ` : ''}De boeking is bevestigd.`, geweigerd: bk.offers?.length ? '✋ Geen akkoord, het bod werd geweigerd.' : '✋ De aanvraag werd geweigerd.', geannuleerd: `De boeking werd geannuleerd door de ${bk.cancelledBy || 'huurder'}.`, verlopen: '⏱️ Het bod is verlopen na 24 uur zonder antwoord.' }[bk.status];
+    $app.querySelector('#chatLog').innerHTML = log + (end ? `<div class="chat-event ${bk.status}">${end}${bk.decidedAt ? ` · ${t(bk.decidedAt)}` : ''}</div>` : '');
+    const L = $app.querySelector('#chatLog'); L.scrollTop = L.scrollHeight;
+    const btn = (act, txt, cls = '') => `<button class="btn ${cls}" data-cact="${act}">${txt}</button>`;
+    let acts = '';
+    if (host && bk.status === 'bod') acts = `<div class="meta">${esc(bk.guest)} biedt ${eur(cur)} per uur in plaats van ${eur(asking)}. Wat doe je?</div><div class="chat-btns">${btn('bevestig', 'Aanvaarden')}${btn('tegenbod', 'Tegenbod doen', 'secondary')}${btn('weiger', 'Weigeren', 'danger')}</div>`;
+    else if (host && bk.status === 'aangevraagd') acts = `<div class="chat-btns">${btn('bevestig', 'Aanvraag bevestigen')}${btn('weiger', 'Weigeren', 'danger')}</div>`;
+    else if (!host && bk.status === 'tegenbod') acts = `<div class="meta">${esc(bk.host)} stelt ${eur(cur)} per uur voor.</div><div class="chat-btns">${btn('aanvaard', 'Aanvaarden')}${cur - (lastOf(bk, 'huurder') || 0) > 0.5 ? btn('bod', 'Nieuw bod doen', 'secondary') : ''}${btn('weiger', 'Weigeren', 'danger')}</div>`;
+    else if (['bod', 'tegenbod', 'aangevraagd'].includes(bk.status)) acts = `<div class="meta">⏳ Wachten op antwoord van ${esc(other.split(' ')[0])}. ${bk.status === 'aangevraagd' ? '' : 'Een bod vervalt na 24 uur.'}</div>`;
+    else if (bk.status === 'bevestigd') acts = `<div class="meta">✅ Geboekt. ${host ? `Jij ontvangt <b>${eur(bk.price.hostPayout)}</b>.` : `Totaal <b>${eur(bk.price.guestTotal)}</b>, inclusief servicekosten.`}</div>`;
+    const A = $app.querySelector('#chatActs'); A.innerHTML = acts;
+    A.querySelectorAll('[data-cact]').forEach(x => x.onclick = async () => {
+      const act = x.dataset.cact;
+      if (act === 'tegenbod' || act === 'bod') return openNego(b, act === 'tegenbod', refresh, false);
+      try { draw(await api(`/bookings/${b.id}/${act}`, { method: 'POST' }).then(() => api('/bookings/' + b.id))); toast(act === 'weiger' ? 'Geweigerd.' : 'Aanvaard! 🤝'); } catch (e) { toast(e.message, true); }
+    });
+  };
+  const refresh = async () => { if (!location.hash.startsWith('#/chat/' + id)) return; try { const bk = await api('/bookings/' + id); if (JSON.stringify([bk.status, bk.offers, bk.messages]) !== sig) draw(bk); } catch (e) {} };
+  draw(b);
+  clearInterval(chatTimer); chatTimer = setInterval(refresh, 2500);
+  const f = $app.querySelector('#chatForm');
+  f.onsubmit = async e => { e.preventDefault(); const text = f.text.value.trim(); if (!text) return; try { draw(await api(`/bookings/${b.id}/bericht`, { method: 'POST', body: { text } })); f.text.value = ''; } catch (err) { toast(err.message, true); } };
+  $app.querySelector('#swapRole').onclick = async () => {
+    const users = await api('/users'); const u = users.find(x => x.id === (host ? b.guestId : b.hostId));
+    if (!u) return;
+    try { setUser(await api('/login', { method: 'POST', body: { name: u.name, email: u.email } })); toast(`Je bekijkt het gesprek nu als ${u.name.split(' ')[0]}.`); pageChat(id); } catch (e) { toast(e.message, true); }
+  };
+}
+
 // ---------- router ----------
 async function route() {
   const h = location.hash.replace(/^#/, '') || '/';
   const [, page, arg] = h.split('/');
+  clearInterval(chatTimer);
+  document.body.classList.toggle('presenting', page === 'presentatie');
+  if (page === 'presentatie') return pagePresentation(arg);
   window.scrollTo(0, 0);
   document.querySelectorAll('.mainnav a').forEach(a => a.style.color = a.getAttribute('href') === '#/' + (page || '') ? 'var(--brand)' : '');
   try {
@@ -647,6 +721,7 @@ async function route() {
     if (page === 'bewerk') return await pageListingForm(arg);
     if (page === 'mijn-ruimtes') return await pageMyListings();
     if (page === 'boekingen') return await pageBookings();
+    if (page === 'chat') return await pageChat(arg);
     if (page === 'beheer') return await pageAdmin();
     if (page === 'hoe-werkt-het') return pageHow();
     if (page === 'vereniging') return pageClub();
@@ -654,6 +729,18 @@ async function route() {
     $app.innerHTML = '<div class="empty">Pagina niet gevonden. <a href="#/">Naar de startpagina</a></div>';
   } catch (e) { $app.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
+// live demo in de presentatie (ingesloten met ?demo=1): datum, uren en gelegenheid staan al klaar voor een matchavond
+const DEMO = new URLSearchParams(location.search).has('demo');
+if (DEMO) {
+  const d = new Date(); d.setDate(d.getDate() + ((3 - d.getDay() + 7) % 7 || 7)); // volgende woensdag, Champions League
+  Object.assign(filters, { date: d.toISOString().slice(0, 10), start: '20:30', end: '23:30', guests: '10', occasion: 'sport' });
+  document.documentElement.classList.add('demo');
+}
+// in een presentatie: clicker-toetsen (PageDown/PageUp) gaan naar de slides, ook als de demo de focus heeft
+if (window.parent !== window) window.addEventListener('keydown', e => {
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+  if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); window.parent.postMessage({ unlockedDeck: e.key === 'PageDown' ? 'next' : 'prev' }, location.origin); }
+});
 (async function init() {
   state.meta = await api('/meta');
   if (state.user) { const users = await api('/users'); if (!users.some(u => u.id === state.user.id)) { state.user = null; localStorage.removeItem('unlocked_user'); } else { try { state.user = await api('/me'); localStorage.setItem('unlocked_user', JSON.stringify(state.user)); } catch {} } }

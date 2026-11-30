@@ -416,6 +416,7 @@ body.presenting main{max-width:none;padding:0}
 .mini-body{padding:10px 14px 12px;font-size:.9rem;line-height:1.4}
 .mini-body .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .leaflet-container{font:inherit}
+.tiles-soft{filter:saturate(.55) brightness(1.04) contrast(.95)}
 .map,.lmap{position:relative;z-index:0;isolation:isolate}
 .leaflet-control-attribution{font-size:10px}
 .lmap{height:300px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#e9e3d8}

@@ -67,6 +67,9 @@ fs.writeFileSync(path.join(OUT, 'local-api.js'), shim);
 let html = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
 html = html.replace('<script src="pitch.js"></script>', '<script src="local-api.js"></script>\n  <script src="pitch.js"></script>');
 html = html.replace('lokaal prototype', 'online demo, je gegevens blijven in deze browser');
+// nieuwe versie = nieuwe bestandsnamen voor de browser, zodat niemand een oude versie uit de cache te zien krijgt
+const ver = (process.env.GITHUB_SHA || String(Date.now())).slice(0, 8);
+html = html.replace(/(src|href)="(styles\.css|local-api\.js|pitch\.js|presentatie\.js|app\.js)"/g, `$1="$2?v=${ver}"`);
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 console.log('Statische site gebouwd in _site/');

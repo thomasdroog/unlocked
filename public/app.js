@@ -52,6 +52,33 @@ function thumb(l, cls = 'thumb') {
   const c = PALETTE[l.type] || '#e8e8e8';
   return `<div class="${cls} ph" style="background:linear-gradient(140deg,${c},#ffffff)">${typeOf(l.type).icon}</div>`;
 }
+// fotogalerij op de detailpagina: grote foto + rij kleine foto's, klik op de grote foto voor volledig scherm
+function gallery(l) {
+  const pics = [l.image, ...(l.photos || [])].filter(Boolean);
+  if (pics.length < 2) return thumb(l, 'hero-img');
+  return `<div class="gallery" data-pics='${esc(JSON.stringify(pics))}'>
+    <button type="button" class="hero-img gal-main" style="background-image:url('${esc(pics[0])}')" aria-label="Bekijk foto's op volledig scherm"><span class="gal-count">📷 1 / ${pics.length}</span></button>
+    <div class="gal-thumbs">${pics.map((p, i) => `<button type="button" class="gal-thumb${i ? '' : ' on'}" data-i="${i}" style="background-image:url('${esc(p)}')" aria-label="Foto ${i + 1}"></button>`).join('')}</div></div>`;
+}
+function initGallery(root) {
+  const g = root.querySelector('.gallery'); if (!g) return;
+  const pics = JSON.parse(g.dataset.pics); let cur = 0;
+  const main = g.querySelector('.gal-main');
+  const show = i => { cur = (i + pics.length) % pics.length; main.style.backgroundImage = `url('${pics[cur]}')`; main.querySelector('.gal-count').textContent = `📷 ${cur + 1} / ${pics.length}`; g.querySelectorAll('.gal-thumb').forEach((t, j) => t.classList.toggle('on', j === cur)); };
+  g.querySelectorAll('.gal-thumb').forEach(t => t.onclick = () => show(+t.dataset.i));
+  main.onclick = () => {
+    const box = document.createElement('div'); box.className = 'lightbox';
+    box.innerHTML = `<img alt=""><button type="button" class="lb-prev" aria-label="Vorige">‹</button><button type="button" class="lb-next" aria-label="Volgende">›</button><button type="button" class="lb-close" aria-label="Sluiten">✕</button><span class="lb-count"></span>`;
+    const img = box.querySelector('img');
+    const go = i => { show(i); img.src = pics[cur]; box.querySelector('.lb-count').textContent = `${cur + 1} / ${pics.length}`; };
+    const close = () => { box.remove(); document.removeEventListener('keydown', key, true); };
+    const key = e => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') go(cur + 1); else if (e.key === 'ArrowLeft') go(cur - 1); else return; e.preventDefault(); e.stopPropagation(); };
+    box.querySelector('.lb-prev').onclick = e => { e.stopPropagation(); go(cur - 1); };
+    box.querySelector('.lb-next').onclick = e => { e.stopPropagation(); go(cur + 1); };
+    box.querySelector('.lb-close').onclick = close; box.onclick = e => { if (e.target === box) close(); };
+    document.addEventListener('keydown', key, true); document.body.appendChild(box); go(cur);
+  };
+}
 function timeOptions(sel) { let o = '<option value="">--:--</option>'; for (let h = 6; h <= 23; h++) for (const m of ['00', '30']) { const v = `${String(h).padStart(2, '0')}:${m}`; o += `<option ${sel === v ? 'selected' : ''}>${v}</option>`; } o += `<option value="23:59" ${sel === '23:59' ? 'selected' : ''}>24:00</option>`; return o; }
 
 async function api(path, opts = {}) {
@@ -172,7 +199,7 @@ async function pageListing(id) {
   <div class="meta">${l.rating.avg ? `<span class="stars">★ ${l.rating.avg.toFixed(1)}</span> · ${l.rating.count} beoordeling${l.rating.count === 1 ? '' : 'en'} · ` : ''}${esc(l.city)}${l.area ? ', ' + esc(l.area) : ''}</div>
   <div class="detail" style="margin-top:16px">
     <div>
-      ${thumb(l, 'hero-img')}
+      ${gallery(l)}
       <div class="hostbox"><span class="avatar">${initials(l.host?.name)}</span><div><b>Verhuurd door ${esc(l.host?.name)}</b><div class="meta">Lid sinds ${l.host?.since || ''}</div></div></div>
       <div class="facts">
         <div>${typeOf(l.type).icon} ${esc(typeOf(l.type).label)}</div><div>👥 tot ${l.capacity} personen</div>
@@ -214,6 +241,7 @@ async function pageListing(id) {
       </form>`}
     </aside>
   </div>`;
+  initGallery($app);
   if (own) return;
   const f = $app.querySelector('#bookForm');
   const offerBox = f.querySelector('#doOffer');

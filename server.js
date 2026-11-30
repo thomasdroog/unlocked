@@ -38,6 +38,16 @@ function migrate() {
     db.listings = [...ids.map(id => db.listings.find(x => x.id === id)).filter(Boolean), ...db.listings.filter(x => !ids.includes(x.id))];
     db.settings.photosRev1 = true;
   }
+  if (!db.settings.photosRev2) { // 30/11/2026: 8 voorbeeldruimtes van particulieren met scherpe foto's (geen zaal, kantine of klaslokaal meer)
+    const gone = ['l_zaal', 'l_kantine', 'l_klas'];
+    db.listings = db.listings.filter(x => !gone.includes(x.id));
+    for (const x of [...db.bookings, ...(db.reviews || [])]) if (x.listingId === 'l_zaal') x.listingId = 'l_keuken';
+    db.bookings = db.bookings.filter(x => !gone.includes(x.listingId));
+    if (db.reviews) db.reviews = db.reviews.filter(x => !gone.includes(x.listingId));
+    const ids = seed.listings.map(x => x.id);
+    db.listings = [...ids.map(id => JSON.parse(JSON.stringify(seed.listings.find(x => x.id === id)))), ...db.listings.filter(x => !ids.includes(x.id))];
+    db.settings.photosRev1 = db.settings.photosRev2 = true;
+  }
   for (const b of db.bookings) { if (b.price) delete b.price.deposit; delete b.depositStatus; if (b.depositClaim && !b.damageReport) b.damageReport = { ...b.depositClaim, status: 'in behandeling' }; delete b.depositClaim; }
   for (const k of ['protectionFee', 'protectionFeeLow', 'protectionThreshold']) delete db.settings[k]; // keuze: gesplitst, 10% verhuurder + 6% huurder
   for (const t of db.types) delete t.priceRange; // vervangen door de richtprijzentabel

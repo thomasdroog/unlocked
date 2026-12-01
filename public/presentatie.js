@@ -12,6 +12,7 @@ const DECK = [
   { img: 'slides/08.svg', bg: '#f3eadb', title: 'What: waar en wanneer' },
   { img: 'slides/09.svg', bg: '#cbe5fe', title: "SDG's" },
   { demo: true, title: 'Live demo' },
+  { img: 'slides/bieden.svg', bg: '#cbe5fe', title: 'Bieden zoals op Vinted' },
   { img: 'slides/11.svg', bg: '#f3eadb', title: 'Verdienmodel' },
   { img: 'slides/12.svg', bg: '#cbe5fe', title: 'How: richtprijzen' },
   { img: 'slides/13.svg', bg: '#f3eadb', title: 'Business model' },
